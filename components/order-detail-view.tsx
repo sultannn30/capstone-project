@@ -1,0 +1,332 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { formatCurrency, formatDateTime, initials } from "@/lib/format";
+import {
+  isFullyPaid,
+  nextStatus,
+  orderTotal,
+  remainingBalance,
+} from "@/lib/orders";
+import { STATUS_NOTES } from "@/lib/status";
+import {
+  AlertIcon,
+  ArrowLeftIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  WalletIcon,
+} from "./icons";
+import { useOrders } from "./orders-provider";
+import { StatusPill } from "./status-pill";
+import { StatusStepper } from "./status-stepper";
+
+type ActionMessage = { type: "success" | "error"; text: string };
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-1 border-b border-dashed border-zinc-100 py-2.5 last:border-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <dt className="shrink-0 text-[11px] font-medium text-zinc-400">{label}</dt>
+      <dd className="text-xs font-medium text-zinc-800 sm:max-w-[70%] sm:text-right">
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+export function OrderDetailView({ orderId }: { orderId: string }) {
+  const { orders, advanceStatus, markPaid } = useOrders();
+  const [message, setMessage] = useState<ActionMessage | null>(null);
+
+  const order = orders.find((item) => item.id === orderId);
+
+  if (!order) {
+    return (
+      <div className="mx-auto max-w-md py-16 text-center">
+        <p className="text-sm font-semibold text-forest">
+          Pesanan tidak ditemukan
+        </p>
+        <p className="mt-1 text-xs text-zinc-500">
+          Data pesanan mungkin sudah dihapus atau tautan tidak valid.
+        </p>
+        <Link
+          href="/pelacakan"
+          className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-forest px-3.5 text-xs font-semibold text-white transition hover:bg-forest-700"
+        >
+          Kembali ke Pelacakan Status
+        </Link>
+      </div>
+    );
+  }
+
+  const total = orderTotal(order);
+  const remaining = remainingBalance(order);
+  const paid = Math.min(order.dp, total);
+  const paidPct = total > 0 ? Math.min(Math.round((paid / total) * 100), 100) : 0;
+  const next = nextStatus(order.status);
+  const blocked = next === "Siap Kirim" && remaining > 0;
+  const history = [...order.history].reverse();
+
+  function handleAdvance() {
+    if (!order) return;
+    const result = advanceStatus(order.id);
+    setMessage(
+      result.ok
+        ? { type: "success", text: `Status berhasil diperbarui ke ${result.status}.` }
+        : { type: "error", text: result.message },
+    );
+  }
+
+  function handleMarkPaid() {
+    if (!order) return;
+    markPaid(order.id);
+    setMessage({
+      type: "success",
+      text: "Pelunasan dicatat. Sisa pembayaran kini Rp 0 dan status Siap Kirim terbuka.",
+    });
+  }
+
+  return (
+    <div>
+      <Link
+        href="/pelacakan"
+        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 transition hover:text-forest"
+      >
+        <ArrowLeftIcon className="h-3.5 w-3.5" />
+        Kembali ke Pelacakan Status
+      </Link>
+
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cream text-sm font-bold text-forest">
+            {initials(order.customerName)}
+          </span>
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wide text-zinc-400">
+              {order.code} • {order.session}
+            </p>
+            <h1 className="mt-0.5 text-xl font-bold tracking-tight text-forest sm:text-2xl">
+              {order.customerName}
+            </h1>
+            <p className="text-xs text-zinc-500">
+              {order.product}
+              {order.variant ? ` • ${order.variant}` : ""}
+            </p>
+          </div>
+        </div>
+        <div className="sm:pt-1">
+          <StatusPill status={order.status} />
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div className="space-y-4">
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+            <h2 className="text-xs font-semibold text-forest">Alur status pesanan</h2>
+            <p className="mt-0.5 text-[10px] text-zinc-400">
+              Status hanya dapat maju satu langkah dan setiap perubahan tercatat.
+            </p>
+            <div className="mt-4">
+              <StatusStepper status={order.status} />
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold text-forest">
+                Rincian pesanan
+              </h2>
+              <span className="text-[10px] text-zinc-400">
+                Dibuat {formatDateTime(order.createdAt)} WIB
+              </span>
+            </div>
+            <dl className="mt-2">
+              <InfoRow label="Kontak" value={order.contact} />
+              <InfoRow label="Produk" value={order.product} />
+              <InfoRow label="Spesifikasi custom" value={order.variant || "—"} />
+              <InfoRow
+                label="Kuantitas"
+                value={`${order.quantity} pcs × ${formatCurrency(order.unitPrice)}`}
+              />
+              <InfoRow label="Alamat pengiriman" value={order.shippingAddress} />
+              <InfoRow label="Catatan" value={order.notes || "—"} />
+            </dl>
+          </section>
+
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+            <h2 className="text-xs font-semibold text-forest">
+              Riwayat perubahan status
+            </h2>
+            <p className="mt-0.5 text-[10px] text-zinc-400">
+              Urutan terbaru di atas, lengkap dengan waktu perubahan.
+            </p>
+
+            <ol className="relative mt-4 space-y-4 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-zinc-200">
+              {history.map((entry, index) => (
+                <li key={`${entry.status}-${entry.at}-${index}`} className="relative flex gap-3">
+                  <span
+                    className={`relative z-10 mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-1 ${
+                      index === 0
+                        ? "bg-forest text-white ring-forest"
+                        : "bg-white text-zinc-400 ring-zinc-200"
+                    }`}
+                  >
+                    {index === 0 ? (
+                      <CheckIcon className="h-3.5 w-3.5" />
+                    ) : (
+                      <span className="h-1.5 w-1.5 rounded-full bg-zinc-300" />
+                    )}
+                  </span>
+                  <div className="min-w-0 pb-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-semibold text-zinc-800">
+                        {entry.status}
+                      </p>
+                      {index === 0 && (
+                        <span className="rounded-full bg-cream px-1.5 py-0.5 text-[9px] font-semibold text-forest">
+                          Terbaru
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-zinc-400">
+                      {formatDateTime(entry.at)} WIB
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                      {entry.note ?? STATUS_NOTES[entry.status]}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-6">
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cream text-forest">
+                <WalletIcon className="h-4 w-4" />
+              </span>
+              <h2 className="text-xs font-semibold text-forest">
+                Ringkasan pembayaran
+              </h2>
+            </div>
+
+            <dl className="mt-4 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-zinc-500">Total harga</dt>
+                <dd className="font-semibold text-zinc-900">
+                  {formatCurrency(total)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-zinc-500">DP / terbayar</dt>
+                <dd className="font-semibold text-zinc-900">
+                  {formatCurrency(paid)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-dashed border-zinc-200 pt-2">
+                <dt className="font-medium text-zinc-600">Sisa pelunasan</dt>
+                <dd
+                  className={`text-base font-bold ${
+                    remaining === 0 ? "text-emerald-700" : "text-terracotta"
+                  }`}
+                >
+                  {formatCurrency(remaining)}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-3 flex items-center gap-2">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100">
+                <div
+                  className={`h-full rounded-full ${
+                    isFullyPaid(order) ? "bg-emerald-500" : "bg-terracotta"
+                  }`}
+                  style={{ width: `${paidPct}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-medium text-zinc-400">
+                {paidPct}%
+              </span>
+            </div>
+
+            {remaining > 0 ? (
+              <button
+                type="button"
+                onClick={handleMarkPaid}
+                className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-forest/20 bg-cream/60 px-3 text-xs font-semibold text-forest transition hover:border-forest/40 hover:bg-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
+              >
+                <WalletIcon className="h-4 w-4" />
+                Catat Pelunasan {formatCurrency(remaining)}
+              </button>
+            ) : (
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[11px] font-semibold text-emerald-800">
+                <CheckIcon className="h-4 w-4 shrink-0" />
+                Lunas — sisa pembayaran Rp 0
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+            <h2 className="text-xs font-semibold text-forest">
+              Perbarui status
+            </h2>
+
+            {next && (
+              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-zinc-500">
+                <span className="font-semibold text-zinc-700">{order.status}</span>
+                <ChevronRightIcon className="h-3 w-3" />
+                <span className="font-semibold text-forest">{next}</span>
+              </div>
+            )}
+
+            {blocked && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-[10px] leading-relaxed text-amber-900">
+                <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <p>
+                  Sisa pembayaran {formatCurrency(remaining)}. Tombol{" "}
+                  <strong>Siap Kirim</strong> aktif setelah pelunasan dicatat.
+                </p>
+              </div>
+            )}
+
+            {next ? (
+              <button
+                type="button"
+                onClick={handleAdvance}
+                disabled={blocked}
+                className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-forest px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-zinc-300"
+              >
+                Lanjutkan ke {next}
+              </button>
+            ) : (
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[11px] font-semibold text-emerald-800">
+                <CheckIcon className="h-4 w-4 shrink-0" />
+                Pesanan sudah berada di status akhir.
+              </div>
+            )}
+
+            <p className="mt-2.5 text-[10px] leading-relaxed text-zinc-400">
+              Perubahan status otomatis tersimpan pada riwayat beserta waktu
+              kejadian.
+            </p>
+
+            {message && (
+              <p
+                role={message.type === "error" ? "alert" : "status"}
+                className={`mt-3 rounded-lg border px-2.5 py-2 text-[10px] font-medium ${
+                  message.type === "error"
+                    ? "border-red-200 bg-red-50 text-red-700"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                }`}
+              >
+                {message.text}
+              </p>
+            )}
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
