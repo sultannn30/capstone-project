@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Buka [http://localhost:3000](http://localhost:3000). Rute `/` akan mengarah ke `/dashboard`; bila belum ada sesi, pengguna dialihkan ke `/login`.
+Buka [http://localhost:3000](http://localhost:3001). Rute `/` akan mengarah ke `/dashboard`; bila belum ada sesi, pengguna dialihkan ke `/login`.
 
 ### Akun demo
 
