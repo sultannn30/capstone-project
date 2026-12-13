@@ -183,7 +183,11 @@ function SuccessCard({
   );
 }
 
-export function PublicOrderForm() {
+export function PublicOrderForm({
+  formSwitcher,
+}: {
+  formSwitcher?: ReactNode;
+}) {
   const [form, setForm] = useState<PublicOrderFormValues>(PUBLIC_FORM_INITIAL);
   const [errors, setErrors] = useState<PublicOrderFormErrors>({});
   const [serverMessage, setServerMessage] = useState<string | null>(null);
@@ -332,6 +336,7 @@ export function PublicOrderForm() {
       </header>
 
       <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+        {formSwitcher && <div className="mb-6">{formSwitcher}</div>}
         {result ? (
           <SuccessCard result={result} onReset={resetForm} />
         ) : (

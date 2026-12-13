@@ -323,7 +323,13 @@ function ClosedCard({ batch }: { batch: OrderBatch }) {
   );
 }
 
-export function BatchOrderForm({ batch }: { batch: OrderBatch }) {
+export function BatchOrderForm({
+  batch,
+  formSwitcher,
+}: {
+  batch: OrderBatch;
+  formSwitcher?: ReactNode;
+}) {
   const [values, setValues] = useState<FormValues>(INITIAL_VALUES);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -545,6 +551,7 @@ export function BatchOrderForm({ batch }: { batch: OrderBatch }) {
       </header>
 
       <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+        {formSwitcher && <div className="mb-6">{formSwitcher}</div>}
         {result ? (
           <SuccessCard result={result} onReset={resetForm} />
         ) : closed ? (
