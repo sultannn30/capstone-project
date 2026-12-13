@@ -6,7 +6,7 @@ export function StatusStepper({ status }: { status: OrderStatus }) {
   const current = statusIndex(status);
 
   return (
-    <ol className="grid grid-cols-4 gap-2">
+    <ol className="grid grid-cols-5 gap-1.5 sm:gap-2">
       {ORDER_STATUSES.map((step, index) => {
         const isDone = index < current;
         const isCurrent = index === current;
@@ -34,7 +34,7 @@ export function StatusStepper({ status }: { status: OrderStatus }) {
               )}
             </div>
             <span
-              className={`text-[11px] font-medium leading-tight sm:text-xs ${
+              className={`text-[10px] font-medium leading-tight sm:text-[11px] ${
                 isCurrent
                   ? "text-forest"
                   : isDone

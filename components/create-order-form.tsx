@@ -4,25 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { formatCurrency } from "@/lib/format";
+import type {
+  CreateOrderInput,
+  OrderFormErrors,
+  OrderFormField,
+  OrderFormValues,
+} from "@/lib/types";
 import { ArrowLeftIcon, CheckIcon, WalletIcon } from "./icons";
 import { useOrders } from "./orders-provider";
 
-type FormState = {
-  customerName: string;
-  contact: string;
-  product: string;
-  variant: string;
-  quantity: string;
-  unitPrice: string;
-  dp: string;
-  shippingAddress: string;
-  notes: string;
-};
-
-type FieldName = keyof FormState;
-type FormErrors = Partial<Record<FieldName, string>>;
-
-const INITIAL_FORM: FormState = {
+const INITIAL_FORM: OrderFormValues = {
   customerName: "",
   contact: "",
   product: "",
@@ -39,10 +30,22 @@ const PRODUCT_OPTIONS = [
   "Kemeja Cropped Butter",
   "Tote Bag Kanvas Sulam",
   "Set 3 Jepit Pita Satin",
-];
+] as const;
 
-function validate(values: FormState): FormErrors {
-  const errors: FormErrors = {};
+const FIELD_IDS: Record<OrderFormField, string> = {
+  customerName: "customer-name",
+  contact: "contact",
+  product: "product",
+  variant: "variant",
+  quantity: "quantity",
+  unitPrice: "unit-price",
+  dp: "dp",
+  shippingAddress: "shipping-address",
+  notes: "notes",
+};
+
+function validate(values: OrderFormValues): OrderFormErrors {
+  const errors: OrderFormErrors = {};
 
   if (!values.customerName.trim()) {
     errors.customerName = "Nama pelanggan wajib diisi.";
@@ -140,8 +143,8 @@ function SectionTitle({ step, title }: { step: string; title: string }) {
 export function CreateOrderForm() {
   const { addOrder } = useOrders();
   const router = useRouter();
-  const [form, setForm] = useState<FormState>(INITIAL_FORM);
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [form, setForm] = useState<OrderFormValues>(INITIAL_FORM);
+  const [errors, setErrors] = useState<OrderFormErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
   const quantity = Number(form.quantity) || 0;
@@ -151,7 +154,7 @@ export function CreateOrderForm() {
   const remaining = Math.max(total - dp, 0);
   const paidPct = total > 0 ? Math.min(Math.round((dp / total) * 100), 100) : 0;
 
-  function update(field: FieldName, value: string) {
+  function update(field: OrderFormField, value: string): void {
     setForm((previous) => ({ ...previous, [field]: value }));
     setErrors((previous) => {
       if (!previous[field]) return previous;
@@ -161,30 +164,20 @@ export function CreateOrderForm() {
     });
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const nextErrors = validate(form);
     setErrors(nextErrors);
 
-    const firstInvalid = Object.keys(nextErrors)[0] as FieldName | undefined;
+    const firstInvalid = Object.keys(nextErrors)[0] as
+      | OrderFormField
+      | undefined;
     if (firstInvalid) {
-      const ids: Record<FieldName, string> = {
-        customerName: "customer-name",
-        contact: "contact",
-        product: "product",
-        variant: "variant",
-        quantity: "quantity",
-        unitPrice: "unit-price",
-        dp: "dp",
-        shippingAddress: "shipping-address",
-        notes: "notes",
-      };
-      document.getElementById(ids[firstInvalid])?.focus();
+      document.getElementById(FIELD_IDS[firstInvalid])?.focus();
       return;
     }
 
-    setSubmitting(true);
-    addOrder({
+    const payload: CreateOrderInput = {
       customerName: form.customerName,
       contact: form.contact,
       product: form.product,
@@ -194,7 +187,10 @@ export function CreateOrderForm() {
       dp,
       shippingAddress: form.shippingAddress,
       notes: form.notes,
-    });
+    };
+
+    setSubmitting(true);
+    addOrder(payload);
     router.push("/pesanan");
   }
 
@@ -486,7 +482,9 @@ export function CreateOrderForm() {
 
             <p className="mt-3 rounded-lg bg-[#FAF8F3] px-2.5 py-2 text-[10px] leading-relaxed text-zinc-500">
               Sisa pelunasan dihitung otomatis dari total harga dikurangi DP.
-              Status awal pesanan adalah <strong className="text-zinc-700">DP</strong>.
+              Status awal pesanan adalah{" "}
+              <strong className="text-zinc-700">DP</strong>. Setelah disimpan,
+              pesanan langsung tampil di tabel Pesanan PO.
             </p>
 
             {Object.keys(errors).length > 0 && (

@@ -3,18 +3,40 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { buildOrderAlerts } from "@/lib/alerts";
+import { isCompletedOrder, SESSION_LABEL } from "@/lib/orders";
+import { OWNER_PROFILE } from "@/lib/owner";
 import { endSession } from "@/lib/session";
 import {
+  getSidebarServerSnapshot,
+  getSidebarSnapshot,
+  subscribeSidebar,
+  toggleSidebar,
+} from "@/lib/sidebar-store";
+import {
+  BellIcon,
   ChartIcon,
   ClipboardListIcon,
   CloseIcon,
+  HistoryIcon,
   LogoutIcon,
+  MailIcon,
   MenuIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   PlusIcon,
   RouteIcon,
 } from "./icons";
 import { useOrders } from "./orders-provider";
+
+type NavBadge = "orders" | "alerts";
 
 type NavItem = {
   href: string;
@@ -22,15 +44,17 @@ type NavItem = {
   hint: string;
   icon: (props: { className?: string }) => ReactNode;
   isActive: (pathname: string) => boolean;
+  badge?: NavBadge;
 };
 
 const NAV_ITEMS: NavItem[] = [
   {
     href: "/pesanan",
     label: "Pesanan PO",
-    hint: "Daftar & filter",
+    hint: "Tabel & filter",
     icon: ClipboardListIcon,
     isActive: (pathname) => pathname === "/pesanan",
+    badge: "orders",
   },
   {
     href: "/pesanan/baru",
@@ -47,6 +71,21 @@ const NAV_ITEMS: NavItem[] = [
     isActive: (pathname) => pathname.startsWith("/pelacakan"),
   },
   {
+    href: "/riwayat",
+    label: "Riwayat Pesanan",
+    hint: "Pesanan selesai",
+    icon: HistoryIcon,
+    isActive: (pathname) => pathname.startsWith("/riwayat"),
+  },
+  {
+    href: "/alert",
+    label: "Alert",
+    hint: "Perlu perhatian",
+    icon: BellIcon,
+    isActive: (pathname) => pathname.startsWith("/alert"),
+    badge: "alerts",
+  },
+  {
     href: "/prediksi",
     label: "Prediksi Omzet",
     hint: "Proyeksi pendapatan",
@@ -57,24 +96,44 @@ const NAV_ITEMS: NavItem[] = [
 
 type SidebarContentProps = {
   pathname: string;
-  ordersCount: number;
+  activeOrdersCount: number;
+  alertsCount: number;
+  collapsed: boolean;
   onNavigate: () => void;
   onLogout: () => void;
+  onToggleCollapsed?: () => void;
 };
 
 function SidebarContent({
   pathname,
-  ordersCount,
+  activeOrdersCount,
+  alertsCount,
+  collapsed,
   onNavigate,
   onLogout,
+  onToggleCollapsed,
 }: SidebarContentProps) {
+  function badgeValue(kind?: NavBadge): number {
+    if (kind === "orders") return activeOrdersCount;
+    if (kind === "alerts") return alertsCount;
+    return 0;
+  }
+
   return (
-    <div className="flex h-full flex-col">
-      <div className="px-4 pt-5">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+      <div
+        className={`flex items-center gap-2 pt-5 ${
+          collapsed ? "px-3" : "px-4"
+        }`}
+      >
         <Link
           href="/pesanan"
           onClick={onNavigate}
-          className="flex items-center gap-3 rounded-xl pr-8 focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60"
+          title={collapsed ? "KriyaTrack" : undefined}
+          aria-label={collapsed ? "KriyaTrack — Pesanan PO" : undefined}
+          className={`flex min-w-0 items-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60 ${
+            collapsed ? "justify-center gap-0" : "gap-3"
+          }`}
         >
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cream shadow-sm">
             <Image
@@ -85,25 +144,61 @@ function SidebarContent({
               className="h-[26px] w-[26px] object-contain"
             />
           </span>
-          <span className="min-w-0">
-            <span className="block text-base font-bold tracking-tight text-white">
+          <span
+            className={`overflow-hidden transition-all duration-300 ease-in-out ${
+              collapsed
+                ? "ml-0 max-w-0 opacity-0"
+                : "max-w-[160px] opacity-100"
+            }`}
+          >
+            <span className="block whitespace-nowrap text-base font-bold tracking-tight text-white">
               KriyaTrack
             </span>
-            <span className="block text-[9px] font-semibold uppercase tracking-[0.22em] text-white/45">
+            <span className="block whitespace-nowrap text-[9px] font-semibold uppercase tracking-[0.22em] text-white/45">
               Manajemen PO
             </span>
           </span>
         </Link>
+
+        {!collapsed && onToggleCollapsed && (
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label="Ciutkan sidebar"
+            title="Ciutkan sidebar"
+            className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60"
+          >
+            <PanelLeftCloseIcon className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
-      <nav aria-label="Menu utama" className="mt-7 px-3">
-        <p className="px-3 pb-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">
-          Menu utama
-        </p>
+      {collapsed && onToggleCollapsed && (
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          aria-label="Buka sidebar"
+          title="Buka sidebar"
+          className="mx-3 mt-3 flex h-8 items-center justify-center rounded-lg bg-white/5 text-white/60 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60"
+        >
+          <PanelLeftOpenIcon className="h-4 w-4" />
+        </button>
+      )}
+
+      <nav
+        aria-label="Menu utama"
+        className={`mt-6 ${collapsed ? "px-2" : "px-3"}`}
+      >
+        {!collapsed && (
+          <p className="px-3 pb-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">
+            Menu utama
+          </p>
+        )}
         <ul className="space-y-1">
           {NAV_ITEMS.map((item) => {
             const active = item.isActive(pathname);
             const Icon = item.icon;
+            const badge = badgeValue(item.badge);
 
             return (
               <li key={item.href}>
@@ -111,7 +206,11 @@ function SidebarContent({
                   href={item.href}
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
-                  className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
+                  aria-label={collapsed ? item.label : undefined}
+                  title={collapsed ? item.label : undefined}
+                  className={`group relative flex items-center rounded-xl text-sm transition ${
+                    collapsed ? "justify-center px-2 py-3" : "gap-3 px-3 py-2.5"
+                  } ${
                     active
                       ? "bg-white/10 font-semibold text-white ring-1 ring-white/10"
                       : "text-white/65 hover:bg-white/5 hover:text-white"
@@ -120,24 +219,52 @@ function SidebarContent({
                   {active && (
                     <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-terracotta" />
                   )}
-                  <Icon
-                    className={`h-[18px] w-[18px] shrink-0 ${
-                      active ? "text-cream" : "text-white/50"
+
+                  <span className="relative shrink-0">
+                    <Icon
+                      className={`h-[18px] w-[18px] ${
+                        active ? "text-cream" : "text-white/50"
+                      }`}
+                    />
+                    {collapsed && badge > 0 && (
+                      <span
+                        className={`absolute -right-1.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-0.5 text-[8px] font-bold text-white ${
+                          item.badge === "alerts" ? "bg-red-500" : "bg-terracotta"
+                        }`}
+                      >
+                        {badge > 9 ? "9+" : badge}
+                      </span>
+                    )}
+                  </span>
+
+                  <span
+                    className={`min-w-0 overflow-hidden transition-all duration-300 ease-in-out ${
+                      collapsed
+                        ? "ml-0 max-w-0 opacity-0"
+                        : "ml-3 max-w-[180px] opacity-100"
                     }`}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block leading-tight">{item.label}</span>
+                  >
+                    <span className="block whitespace-nowrap leading-tight">
+                      {item.label}
+                    </span>
                     <span
-                      className={`block text-[10px] leading-tight ${
+                      className={`block whitespace-nowrap text-[10px] leading-tight ${
                         active ? "text-white/55" : "text-white/35"
                       }`}
                     >
                       {item.hint}
                     </span>
                   </span>
-                  {item.href === "/pesanan" && ordersCount > 0 && (
-                    <span className="rounded-full bg-cream/15 px-1.5 py-0.5 text-[10px] font-semibold text-cream">
-                      {ordersCount}
+
+                  {!collapsed && badge > 0 && (
+                    <span
+                      className={`ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                        item.badge === "alerts"
+                          ? "bg-red-500/20 text-red-200"
+                          : "bg-cream/15 text-cream"
+                      }`}
+                    >
+                      {badge}
                     </span>
                   )}
                 </Link>
@@ -148,47 +275,59 @@ function SidebarContent({
       </nav>
 
       <div className="mt-auto">
-        <div className="mx-3 mb-3 rounded-2xl border border-terracotta/30 bg-terracotta/10 p-3">
-          <div className="flex items-center gap-2.5">
-            <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
-              <Image
-                src="/chiessewby-logo.jpg"
-                alt="chiessewby"
-                fill
-                sizes="36px"
-                className="object-cover"
-              />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-[11px] font-semibold text-[#F4C4A4]">
-                chiessewby
-              </p>
-              <p className="truncate text-[9px] leading-tight text-white/45">
-                Fashion &amp; aksesoris hand-made
-              </p>
-            </div>
+        {!collapsed && (
+          <div className="mx-3 mb-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">
+              Workspace
+            </p>
+            <p className="mt-0.5 text-[11px] font-semibold text-white/80">
+              {OWNER_PROFILE.business}
+            </p>
+            <p className="mt-0.5 text-[9px] leading-tight text-white/40">
+              {SESSION_LABEL}
+            </p>
           </div>
-        </div>
+        )}
 
-        <div className="border-t border-white/10 px-4 py-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream/10 text-[10px] font-bold text-cream ring-1 ring-white/15">
-                CM
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-[11px] font-semibold text-white">
-                  Cutie Manurung
+        <div
+          className={`border-t border-white/10 py-3.5 ${
+            collapsed ? "px-2" : "px-4"
+          }`}
+        >
+          <div
+            className={`flex items-center ${
+              collapsed ? "flex-col gap-2" : "gap-2.5"
+            }`}
+          >
+            <span
+              title={`${OWNER_PROFILE.name} — ${OWNER_PROFILE.email}`}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-forest shadow-sm"
+            >
+              <MailIcon className="h-4 w-4" />
+            </span>
+
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-white/40">
+                  Akun Pemilik (Gmail)
                 </p>
-                <p className="truncate text-[9px] text-white/40">Owner</p>
+                <p className="truncate text-[11px] font-semibold text-white">
+                  {OWNER_PROFILE.name}
+                </p>
+                <p className="truncate text-[9px] text-white/45">
+                  {OWNER_PROFILE.email}
+                </p>
               </div>
-            </div>
+            )}
+
             <button
               type="button"
               onClick={onLogout}
               title="Keluar"
               aria-label="Keluar dari akun"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-white/50 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60"
+              className={`flex h-8 w-8 items-center justify-center rounded-lg text-white/50 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60 ${
+                collapsed ? "" : "ml-auto"
+              }`}
             >
               <LogoutIcon className="h-4 w-4" />
             </button>
@@ -204,6 +343,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { orders } = useOrders();
   const [menuOpen, setMenuOpen] = useState(false);
+  const collapsed = useSyncExternalStore(
+    subscribeSidebar,
+    getSidebarSnapshot,
+    getSidebarServerSnapshot,
+  );
+
+  const activeOrdersCount = useMemo(
+    () => orders.filter((order) => !isCompletedOrder(order)).length,
+    [orders],
+  );
+
+  const alertsCount = useMemo(() => buildOrderAlerts(orders).length, [orders]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -229,12 +380,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#F7F5EF] lg:flex">
-      <aside className="sticky top-0 hidden h-screen w-[264px] shrink-0 flex-col bg-forest text-white lg:flex">
+      <aside
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-hidden bg-forest text-white transition-[width] duration-300 ease-in-out lg:flex ${
+          collapsed ? "w-[76px]" : "w-[264px]"
+        }`}
+      >
         <SidebarContent
           pathname={pathname}
-          ordersCount={orders.length}
+          activeOrdersCount={activeOrdersCount}
+          alertsCount={alertsCount}
+          collapsed={collapsed}
           onNavigate={() => undefined}
           onLogout={handleLogout}
+          onToggleCollapsed={toggleSidebar}
         />
       </aside>
 
@@ -254,8 +412,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white/70">
-              {orders.length} PO
+              {activeOrdersCount} PO aktif
             </span>
+            <Link
+              href="/alert"
+              aria-label={`Buka alert${alertsCount > 0 ? ` (${alertsCount})` : ""}`}
+              className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/15"
+            >
+              <BellIcon className="h-5 w-5" />
+              {alertsCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-terracotta px-1 text-[9px] font-bold text-white ring-2 ring-forest">
+                  {alertsCount > 9 ? "9+" : alertsCount}
+                </span>
+              )}
+            </Link>
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
@@ -269,7 +439,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main className="flex-1">
-          <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             {children}
           </div>
         </main>
@@ -299,7 +469,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
             <SidebarContent
               pathname={pathname}
-              ordersCount={orders.length}
+              activeOrdersCount={activeOrdersCount}
+              alertsCount={alertsCount}
+              collapsed={false}
               onNavigate={() => setMenuOpen(false)}
               onLogout={handleLogout}
             />

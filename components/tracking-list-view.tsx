@@ -3,49 +3,67 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { formatCurrency, formatDateTime, initials } from "@/lib/format";
-import { remainingBalance } from "@/lib/orders";
-import { ORDER_STATUSES } from "@/lib/types";
-import { AlertIcon, ChevronRightIcon } from "./icons";
+import { isCompletedOrder, remainingBalance } from "@/lib/orders";
+import { ACTIVE_STATUSES, type OrderStatus } from "@/lib/types";
+import { AlertIcon, ChevronRightIcon, HistoryIcon } from "./icons";
 import { useOrders } from "./orders-provider";
 import { StatusPill } from "./status-pill";
 
 export function TrackingListView() {
   const { orders } = useOrders();
 
+  const activeOrders = useMemo(
+    () => orders.filter((order) => !isCompletedOrder(order)),
+    [orders],
+  );
+
+  const completedCount = orders.length - activeOrders.length;
+
   const counts = useMemo(() => {
-    const map = new Map(ORDER_STATUSES.map((status) => [status, 0]));
-    for (const order of orders) {
+    const map = new Map<OrderStatus, number>(
+      ACTIVE_STATUSES.map((status) => [status, 0]),
+    );
+    for (const order of activeOrders) {
       map.set(order.status, (map.get(order.status) ?? 0) + 1);
     }
     return map;
-  }, [orders]);
+  }, [activeOrders]);
 
   const sorted = useMemo(
     () =>
-      [...orders].sort(
+      [...activeOrders].sort(
         (a, b) =>
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       ),
-    [orders],
+    [activeOrders],
   );
 
   return (
     <div>
-      <div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-          Menu Pelacakan Status
-        </p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
-          Pelacakan Status
-        </h1>
-        <p className="mt-1 max-w-xl text-sm text-zinc-500">
-          Perbarui progres pesanan secara berurutan, catat pelunasan, dan lihat
-          riwayat perubahan status lengkap dengan waktunya.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
+            Menu Pelacakan Status
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
+            Pelacakan Status
+          </h1>
+          <p className="mt-1 max-w-xl text-sm text-zinc-500">
+            Perbarui progres pesanan aktif secara berurutan, catat pelunasan,
+            dan lihat riwayat perubahan status lengkap dengan waktunya.
+          </p>
+        </div>
+        <Link
+          href="/riwayat"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+        >
+          <HistoryIcon className="h-3.5 w-3.5" />
+          Riwayat selesai ({completedCount})
+        </Link>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        {ORDER_STATUSES.map((status) => (
+        {ACTIVE_STATUSES.map((status) => (
           <div
             key={status}
             className="rounded-xl border border-zinc-200/80 bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(16,24,20,0.04)]"
@@ -72,7 +90,7 @@ export function TrackingListView() {
       <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
         <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3">
           <h2 className="text-xs font-semibold text-forest">
-            Semua pesanan ({sorted.length})
+            Pesanan aktif ({sorted.length})
           </h2>
           <span className="text-[10px] text-zinc-400">
             Klik pesanan untuk memperbarui status

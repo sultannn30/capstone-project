@@ -12,7 +12,13 @@ function history(
   }));
 }
 
-export const SEED_ORDERS: Order[] = [
+type SeedOrder = Omit<Order, "updatedAt">;
+
+/**
+ * Data dummy sesi Desember 2026. `updatedAt` diturunkan dari entri riwayat
+ * terakhir agar konsisten dengan kolom database `updated_at`.
+ */
+const RAW_SEED_ORDERS: SeedOrder[] = [
   {
     id: "ord-014",
     code: "PO-2026-014",
@@ -199,13 +205,14 @@ export const SEED_ORDERS: Order[] = [
     unitPrice: 305000,
     dp: 305000,
     shippingAddress: "Jl. Imam Bonjol No. 10, Medan",
-    status: "Siap Kirim",
+    status: "Selesai",
     createdAt: "2026-12-03T09:10:00+07:00",
     history: history(
       ["DP", "2026-12-03T09:10:00+07:00"],
       ["Produksi", "2026-12-03T13:00:00+07:00"],
       ["Pelunasan", "2026-12-04T09:15:00+07:00"],
       ["Siap Kirim", "2026-12-05T15:30:00+07:00"],
+      ["Selesai", "2026-12-06T14:20:00+07:00"],
     ),
   },
   {
@@ -239,13 +246,14 @@ export const SEED_ORDERS: Order[] = [
     unitPrice: 245000,
     dp: 245000,
     shippingAddress: "Jl. Flamboyan No. 7, Binjai",
-    status: "Siap Kirim",
+    status: "Selesai",
     createdAt: "2026-12-02T10:30:00+07:00",
     history: history(
       ["DP", "2026-12-02T10:30:00+07:00"],
       ["Produksi", "2026-12-02T14:00:00+07:00"],
       ["Pelunasan", "2026-12-03T10:00:00+07:00"],
       ["Siap Kirim", "2026-12-03T16:00:00+07:00"],
+      ["Selesai", "2026-12-04T10:00:00+07:00"],
     ),
   },
   {
@@ -280,13 +288,19 @@ export const SEED_ORDERS: Order[] = [
     unitPrice: 285000,
     dp: 285000,
     shippingAddress: "Jl. Pahlawan No. 5, Medan Petisah",
-    status: "Siap Kirim",
+    status: "Selesai",
     createdAt: "2026-11-28T10:00:00+07:00",
     history: history(
       ["DP", "2026-11-28T10:00:00+07:00"],
       ["Produksi", "2026-11-28T15:00:00+07:00"],
       ["Pelunasan", "2026-11-30T10:20:00+07:00"],
       ["Siap Kirim", "2026-12-01T09:40:00+07:00"],
+      ["Selesai", "2026-12-02T11:00:00+07:00"],
     ),
   },
 ];
+
+export const SEED_ORDERS: Order[] = RAW_SEED_ORDERS.map((order) => ({
+  ...order,
+  updatedAt: order.history.at(-1)?.at ?? order.createdAt,
+}));

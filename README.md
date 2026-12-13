@@ -28,21 +28,28 @@ Gunakan tombol **Isi akun demo** pada halaman login. Opsi **Ingat saya** menyimp
 | Rute | Isi |
 | --- | --- |
 | `/login` | Autentikasi split-screen dengan pratinjau dashboard |
-| `/pesanan` | Daftar kartu PO, KPI ringkas, filter status, dan pencarian pelanggan |
-| `/pesanan/baru` | Formulir input PO dengan validasi klien dan pratinjau sisa pelunasan |
-| `/pelacakan` | Daftar pesanan untuk pembaruan status |
+| `/pesanan` | Tabel pesanan aktif, KPI ringkas, dropdown status, filter tanggal & waktu, pencarian, dan paginasi |
+| `/pesanan/baru` | Formulir input PO bertipe TypeScript ketat dengan validasi klien dan pratinjau sisa pelunasan |
+| `/pelacakan` | Daftar pesanan aktif untuk pembaruan status |
 | `/pelacakan/[id]` | Detail pesanan, stepper status, ringkasan pembayaran, riwayat status |
+| `/riwayat` | Halaman terpisah untuk pesanan selesai (arsip, omzet selesai, filter tanggal) |
+| `/alert` | Pusat peringatan otomatis (kritis, peringatan, info) |
 | `/prediksi` | Proyeksi omzet dari API dengan loading state dan fallback UI |
 | `/api/forecast` | Route handler data prediksi (tambahkan `?fail=1` untuk simulasi HTTP 503) |
 
 ## Perilaku penting
 
-- **Proteksi rute:** layout grup `(app)` memeriksa cookie sesi dan mengarahkan ke `/login` bila belum terautentikasi. Logout tersedia di sidebar.
-- **Filter & pencarian instan:** filter pill `Semua`, `DP`, `Produksi`, `Pelunasan`, `Siap Kirim` serta pencarian nama pelanggan/produk/kode PO dijalankan di memori.
-- **Validasi form:** nama, kontak, produk, alamat, kuantitas > 0, harga satuan > 0, dan DP tidak boleh melebihi total harga. Sisa pelunasan dihitung otomatis.
-- **Aturan status:** status hanya maju berurutan `DP → Produksi → Pelunasan → Siap Kirim`. Tombol ke `Siap Kirim` terkunci selama sisa pembayaran > Rp 0. Gunakan **Catat Pelunasan** untuk melunasi.
+- **Proteksi rute:** layout grup `(app)` dan `proxy.ts` memeriksa cookie sesi lalu mengarahkan ke `/login` bila belum terautentikasi. Logout tersedia di sidebar.
+- **Tabel pesanan aktif:** semua pesanan berjalan tampil dalam tabel terstruktur dengan kolom kode, pelanggan, produk, tanggal, total, sisa, status, dan aksi. Paginasi 8 baris menjaga halaman tetap ringkas tanpa scroll panjang.
+- **Filter dropdown + tanggal/waktu:** status dipilih lewat dropdown, dilengkapi rentang `datetime-local` (dari/sampai), pengurutan, dan reset. Pencarian mencakup nama, produk, kode PO, dan kontak.
+- **Sidebar collapsible:** sidebar desktop dapat diciutkan menjadi ikon saja (76 px) atau dibuka penuh (264 px) dengan transisi halus. Preferensi disimpan di `localStorage` (`kriyatrack.sidebar.v1`). Di layar HP, navigasi memakai drawer overlay.
+- **Identitas visual:** hanya logo KriyaTrack yang dipakai sebagai brand utama. Ikon akun Gmail pemilik usaha (`cutie@chiessewby.com`) ditempatkan terpisah di bagian bawah sidebar dengan label **Akun Pemilik (Gmail)**.
+- **Validasi form:** nama, kontak, produk, alamat, kuantitas > 0, harga satuan > 0, dan DP tidak boleh melebihi total harga. Sisa pelunasan dihitung otomatis. Setelah disimpan, pesanan langsung muncul di tabel `/pesanan`.
+- **Aturan status:** status maju berurutan `DP → Produksi → Pelunasan → Siap Kirim → Selesai`. Tombol ke `Siap Kirim` terkunci selama sisa pembayaran > Rp 0. Gunakan **Catat Pelunasan** untuk melunasi. Status `Selesai` memindahkan pesanan dari daftar aktif ke `/riwayat`.
+- **Alert otomatis:** kritis bila `Siap Kirim` masih bersisa tagihan; peringatan bila belum lunas > 3 hari, DP diam > 2 hari, produksi > 7 hari, atau menunggu pelunasan > 3 hari; info bila siap dikirim. Alert hilang sendiri setelah data diperbarui.
 - **Riwayat status:** setiap perubahan menambahkan entri status + timestamp (WIB) pada detail pesanan.
-- **Penyimpanan data:** pesanan disimpan di `localStorage` (`kriyatrack.orders.v1`), dimulai dari 14 pesanan dummy. Hapus item tersebut di DevTools untuk mengembalikan data awal.
+- **Timestamp backup:** setiap pesanan memiliki `updatedAt` yang dipetakan ke kolom database `updated_at`; data lama tanpa field ini dimigrasikan otomatis saat dibaca.
+- **Penyimpanan data:** pesanan disimpan di `localStorage` (`kriyatrack.orders.v1`), dimulai dari 14 pesanan dummy (11 aktif + 3 selesai). Hapus item tersebut di DevTools untuk mengembalikan data awal.
 - **Fallback prediksi:** API diminta dengan batas waktu 6 detik. Saat gagal/timeout, halaman menampilkan pesan ramah dan tombol coba lagi tanpa mengganggu menu lain. Toggle **Kontrol demo QA** dapat mensimulasikan layanan mati.
 
 ## Struktur singkat
@@ -50,22 +57,25 @@ Gunakan tombol **Isi akun demo** pada halaman login. Opsi **Ingat saya** menyimp
 ```text
 app/
   (app)/                # area internal terproteksi (shell + provider data)
-    pesanan/            # daftar PO & form input
+    pesanan/            # tabel PO & form input
     pelacakan/          # daftar & detail status
+    riwayat/            # arsip pesanan selesai
+    alert/              # pusat peringatan
     prediksi/           # halaman prediksi omzet
   api/forecast/         # API prediksi dummy
   login/                # halaman autentikasi (dipertahankan)
-components/             # shell, kartu, form, stepper, provider data
-lib/                    # tipe, seed data, format, sesi, aturan status
+components/             # shell, tabel, filter, form, paginasi, provider data
+lib/                    # tipe, seed, filter, alert, format, sesi, aturan status
 ```
 
 ## Skrip
 
 ```bash
-npm run dev      # server pengembangan
-npm run build    # build produksi
-npm run start    # menjalankan hasil build
-npm run lint     # ESLint
+npm run dev        # server pengembangan
+npm run build      # build produksi
+npm run start      # menjalankan hasil build
+npm run lint       # ESLint
+npm run typecheck  # pemeriksaan TypeScript tanpa emit
 ```
 
 ## Deployment

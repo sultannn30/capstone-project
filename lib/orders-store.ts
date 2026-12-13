@@ -17,20 +17,34 @@ export type AdvanceResult =
   | { ok: true; status: OrderStatus }
   | { ok: false; message: string };
 
+type StoredOrder = Omit<Order, "updatedAt"> & { updatedAt?: string };
+
 let orders: Order[] = SEED_ORDERS;
 let loaded = false;
 const listeners = new Set<() => void>();
 
-function isOrder(value: unknown): value is Order {
+function isOrder(value: unknown): value is StoredOrder {
   if (!value || typeof value !== "object") return false;
-  const candidate = value as Partial<Order>;
+  const candidate = value as Partial<StoredOrder>;
   return (
     typeof candidate.id === "string" &&
     typeof candidate.code === "string" &&
     typeof candidate.customerName === "string" &&
     typeof candidate.status === "string" &&
+    typeof candidate.createdAt === "string" &&
     Array.isArray(candidate.history)
   );
+}
+
+/** Data lama tanpa `updatedAt` tetap terbaca dan dimigrasikan otomatis. */
+function normalizeOrder(order: StoredOrder): Order {
+  return {
+    ...order,
+    updatedAt:
+      order.updatedAt ??
+      order.history.at(-1)?.at ??
+      order.createdAt,
+  };
 }
 
 function load() {
@@ -44,7 +58,7 @@ function load() {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return;
 
-    const valid = parsed.filter(isOrder);
+    const valid = parsed.filter(isOrder).map(normalizeOrder);
     if (valid.length > 0) {
       orders = valid;
     }
@@ -107,6 +121,7 @@ export function addOrder(input: CreateOrderInput) {
     notes: input.notes?.trim() || undefined,
     status: "DP",
     createdAt,
+    updatedAt: createdAt,
     history: [
       {
         status: "DP",
@@ -121,9 +136,12 @@ export function addOrder(input: CreateOrderInput) {
 }
 
 export function markPaid(id: string) {
+  const updatedAt = new Date().toISOString();
   commit(
     orders.map((order) =>
-      order.id === id ? { ...order, dp: orderTotal(order) } : order,
+      order.id === id
+        ? { ...order, dp: orderTotal(order), updatedAt }
+        : order,
     ),
   );
 }
@@ -157,6 +175,7 @@ export function advanceStatus(id: string): AdvanceResult {
         ? {
             ...item,
             status: next,
+            updatedAt: at,
             history: [
               ...item.history,
               { status: next, at, note: STATUS_NOTES[next] },
