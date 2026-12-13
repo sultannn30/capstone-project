@@ -1,0 +1,1210 @@
+"use client";
+
+import Link from "next/link";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { BATCH_STATUS_LABELS, slugify } from "@/lib/batch";
+import { formatShortDate } from "@/lib/format";
+import {
+  BATCH_FIELD_TYPES,
+  BATCH_STATUSES,
+  type BatchFieldType,
+  type BatchStatus,
+  type OrderBatch,
+} from "@/lib/types";
+import {
+  AlertIcon,
+  CheckIcon,
+  CloseIcon,
+  ExternalLinkIcon,
+  PlusIcon,
+  SparklesIcon,
+  TrashIcon,
+} from "./icons";
+import { useOrders } from "./orders-provider";
+
+type BatchListResponse =
+  | { ok: true; batches: OrderBatch[] }
+  | { ok: false; message: string };
+
+type BatchMutationResponse =
+  | { ok: true; batch: OrderBatch }
+  | { ok: false; message: string; errors?: Record<string, string> };
+
+type Flash = { type: "success" | "error"; message: string };
+
+type ProductRow = {
+  id: string;
+  name: string;
+  price: string;
+  description: string;
+};
+
+type FieldRow = {
+  id: string;
+  label: string;
+  type: BatchFieldType;
+  required: boolean;
+  placeholder: string;
+  options: string;
+};
+
+type BatchFormState = {
+  id: string | null;
+  title: string;
+  slug: string;
+  slugTouched: boolean;
+  description: string;
+  deadline: string;
+  status: BatchStatus;
+  products: ProductRow[];
+  fields: FieldRow[];
+};
+
+const FIELD_TYPE_LABELS: Record<BatchFieldType, string> = {
+  text: "Teks singkat",
+  textarea: "Teks panjang",
+  number: "Angka",
+  select: "Pilihan (dropdown)",
+  date: "Tanggal",
+};
+
+const STATUS_STYLES: Record<BatchStatus, string> = {
+  draft: "bg-zinc-100 text-zinc-600 ring-zinc-200",
+  open: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  closed: "bg-amber-50 text-amber-800 ring-amber-200",
+};
+
+function makeId(prefix: string): string {
+  const suffix =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `${prefix}-${suffix}`;
+}
+
+function newProductRow(): ProductRow {
+  return {
+    id: makeId("product"),
+    name: "",
+    price: "",
+    description: "",
+  };
+}
+
+function newFieldRow(): FieldRow {
+  return {
+    id: makeId("field"),
+    label: "",
+    type: "text",
+    required: false,
+    placeholder: "",
+    options: "",
+  };
+}
+
+function emptyForm(): BatchFormState {
+  return {
+    id: null,
+    title: "",
+    slug: "",
+    slugTouched: false,
+    description: "",
+    deadline: "",
+    status: "open",
+    products: [newProductRow()],
+    fields: [],
+  };
+}
+
+function formFromBatch(batch: OrderBatch): BatchFormState {
+  return {
+    id: batch.id,
+    title: batch.title,
+    slug: batch.slug,
+    slugTouched: true,
+    description: batch.description,
+    deadline: batch.deadline,
+    status: batch.status,
+    products: batch.products.map((product) => ({
+      id: product.id,
+      name: product.name,
+      price: String(product.price),
+      description: product.description ?? "",
+    })),
+    fields: batch.fields.map((field) => ({
+      id: field.id,
+      label: field.label,
+      type: field.type,
+      required: field.required,
+      placeholder: field.placeholder ?? "",
+      options: (field.options ?? []).join("\n"),
+    })),
+  };
+}
+
+function fieldClass(error?: string): string {
+  return `h-9 w-full rounded-lg border bg-white px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:outline-none focus:ring-2 ${
+    error
+      ? "border-red-300 focus:border-red-400 focus:ring-red-100"
+      : "border-zinc-200 focus:border-forest/40 focus:ring-forest/10"
+  }`;
+}
+
+function ErrorText({ message }: { message?: string }) {
+  if (!message) return null;
+  return <p className="mt-1 text-[10px] font-medium text-red-600">{message}</p>;
+}
+
+function FieldLabel({ children }: { children: ReactNode }) {
+  return (
+    <span className="mb-1 block text-[10px] font-semibold text-zinc-600">
+      {children}
+    </span>
+  );
+}
+
+export function BatchManager() {
+  const { orders } = useOrders();
+  const [batches, setBatches] = useState<OrderBatch[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [editor, setEditor] = useState<BatchFormState | null>(null);
+  const [editorErrors, setEditorErrors] = useState<Record<string, string>>({});
+  const [editorMessage, setEditorMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [flash, setFlash] = useState<Flash | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    fetch("/api/batches", { cache: "no-store" })
+      .then(async (response) => {
+        const data = (await response.json().catch(() => null)) as
+          | BatchListResponse
+          | null;
+
+        if (!active) return;
+
+        if (!response.ok || !data || !data.ok) {
+          setLoadError(
+            data && !data.ok ? data.message : "Daftar batch gagal dimuat.",
+          );
+          return;
+        }
+
+        setBatches(data.batches);
+        setLoadError(null);
+      })
+      .catch(() => {
+        if (active) {
+          setLoadError("Tidak dapat menghubungi server. Coba muat ulang.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadToken]);
+
+  useEffect(() => {
+    if (!editor) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [editor]);
+
+  const orderCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const order of orders) {
+      if (!order.batch) continue;
+      map.set(order.batch.id, (map.get(order.batch.id) ?? 0) + 1);
+    }
+    return map;
+  }, [orders]);
+
+  function openNew(): void {
+    setEditor(emptyForm());
+    setEditorErrors({});
+    setEditorMessage(null);
+  }
+
+  function openEdit(batch: OrderBatch): void {
+    setEditor(formFromBatch(batch));
+    setEditorErrors({});
+    setEditorMessage(null);
+  }
+
+  function closeEditor(): void {
+    if (saving) return;
+    setEditor(null);
+    setEditorErrors({});
+    setEditorMessage(null);
+  }
+
+  function updateTitle(value: string): void {
+    setEditor((previous) =>
+      previous
+        ? {
+            ...previous,
+            title: value,
+            slug: previous.slugTouched ? previous.slug : slugify(value),
+          }
+        : previous,
+    );
+    setEditorErrors({});
+  }
+
+  function updateSlug(value: string): void {
+    setEditor((previous) =>
+      previous
+        ? { ...previous, slug: slugify(value), slugTouched: true }
+        : previous,
+    );
+    setEditorErrors({});
+  }
+
+  function updateProductRow(id: string, patch: Partial<ProductRow>): void {
+    setEditor((previous) =>
+      previous
+        ? {
+            ...previous,
+            products: previous.products.map((row) =>
+              row.id === id ? { ...row, ...patch } : row,
+            ),
+          }
+        : previous,
+    );
+    setEditorErrors({});
+  }
+
+  function addProductRow(): void {
+    setEditor((previous) =>
+      previous
+        ? { ...previous, products: [...previous.products, newProductRow()] }
+        : previous,
+    );
+  }
+
+  function removeProductRow(id: string): void {
+    setEditor((previous) =>
+      previous
+        ? {
+            ...previous,
+            products: previous.products.filter((row) => row.id !== id),
+          }
+        : previous,
+    );
+    setEditorErrors({});
+  }
+
+  function updateFieldRow(id: string, patch: Partial<FieldRow>): void {
+    setEditor((previous) =>
+      previous
+        ? {
+            ...previous,
+            fields: previous.fields.map((row) =>
+              row.id === id ? { ...row, ...patch } : row,
+            ),
+          }
+        : previous,
+    );
+    setEditorErrors({});
+  }
+
+  function addFieldRow(): void {
+    setEditor((previous) =>
+      previous
+        ? { ...previous, fields: [...previous.fields, newFieldRow()] }
+        : previous,
+    );
+  }
+
+  function removeFieldRow(id: string): void {
+    setEditor((previous) =>
+      previous
+        ? { ...previous, fields: previous.fields.filter((row) => row.id !== id) }
+        : previous,
+    );
+    setEditorErrors({});
+  }
+
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editor) return;
+
+    setSaving(true);
+    setEditorMessage(null);
+    setEditorErrors({});
+
+    const payload = {
+      title: editor.title,
+      slug: editor.slug || slugify(editor.title),
+      description: editor.description,
+      deadline: editor.deadline,
+      status: editor.status,
+      products: editor.products.map((row) => ({
+        id: row.id,
+        name: row.name,
+        price: Number(row.price),
+        description: row.description,
+      })),
+      fields: editor.fields.map((row) => ({
+        id: row.id,
+        label: row.label,
+        type: row.type,
+        required: row.required,
+        placeholder: row.placeholder,
+        options:
+          row.type === "select"
+            ? row.options
+                .split("\n")
+                .map((option) => option.trim())
+                .filter((option) => option.length > 0)
+            : [],
+      })),
+    };
+
+    try {
+      const response = await fetch(
+        editor.id ? `/api/batches/${editor.id}` : "/api/batches",
+        {
+          method: editor.id ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+
+      const data = (await response.json().catch(() => null)) as
+        | BatchMutationResponse
+        | null;
+
+      if (!response.ok || !data || !data.ok) {
+        setEditorMessage(
+          data && !data.ok ? data.message : "Batch gagal disimpan.",
+        );
+        if (data && !data.ok && data.errors) setEditorErrors(data.errors);
+        return;
+      }
+
+      const saved = data.batch;
+      setBatches((previous) => {
+        const exists = previous.some((batch) => batch.id === saved.id);
+        return exists
+          ? previous.map((batch) => (batch.id === saved.id ? saved : batch))
+          : [saved, ...previous];
+      });
+      setEditor(null);
+      setFlash({
+        type: "success",
+        message: editor.id
+          ? "Batch berhasil diperbarui."
+          : "Batch baru berhasil dibuat.",
+      });
+    } catch {
+      setEditorMessage("Tidak dapat menghubungi server. Coba lagi.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function updateStatus(
+    batch: OrderBatch,
+    status: BatchStatus,
+  ): Promise<void> {
+    setBusyId(batch.id);
+
+    try {
+      const response = await fetch(`/api/batches/${batch.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...batch, status }),
+      });
+      const data = (await response.json().catch(() => null)) as
+        | BatchMutationResponse
+        | null;
+
+      if (!response.ok || !data || !data.ok) {
+        setFlash({
+          type: "error",
+          message:
+            data && !data.ok ? data.message : "Status batch gagal diubah.",
+        });
+        return;
+      }
+
+      const saved = data.batch;
+      setBatches((previous) =>
+        previous.map((item) => (item.id === saved.id ? saved : item)),
+      );
+      setFlash({
+        type: "success",
+        message: `Batch "${saved.title}" kini ${BATCH_STATUS_LABELS[saved.status].toLowerCase()}.`,
+      });
+    } catch {
+      setFlash({ type: "error", message: "Tidak dapat menghubungi server." });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function removeBatch(batch: OrderBatch): Promise<void> {
+    const confirmed = window.confirm(
+      `Hapus batch "${batch.title}"? Tautan form /form?batch=${batch.slug} tidak akan bisa dibuka lagi.`,
+    );
+    if (!confirmed) return;
+
+    setBusyId(batch.id);
+
+    try {
+      const response = await fetch(`/api/batches/${batch.id}`, {
+        method: "DELETE",
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { ok: true }
+        | { ok: false; message: string }
+        | null;
+
+      if (!response.ok || !data || !data.ok) {
+        setFlash({
+          type: "error",
+          message:
+            data && !data.ok ? data.message : "Batch gagal dihapus.",
+        });
+        return;
+      }
+
+      setBatches((previous) =>
+        previous.filter((item) => item.id !== batch.id),
+      );
+      setFlash({ type: "success", message: "Batch dihapus." });
+    } catch {
+      setFlash({ type: "error", message: "Tidak dapat menghubungi server." });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function copyUrl(id: string, path: string): Promise<void> {
+    const link = `${window.location.origin}${path}`;
+
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      setFlash({
+        type: "error",
+        message: `Gagal menyalin otomatis. Link: ${link}`,
+      });
+    }
+  }
+
+  function copyLink(batch: OrderBatch): Promise<void> {
+    return copyUrl(batch.id, `/form?batch=${batch.slug}`);
+  }
+
+  return (
+    <div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
+            Form builder
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
+            Batch &amp; Form Custom
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm text-zinc-500">
+            Tiap batch punya produk, harga, pertanyaan, dan tenggatnya sendiri.
+            Bagikan tautan form yang berbeda tanpa mengubah form batch lain.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={openNew}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-forest-700"
+          >
+            <PlusIcon className="h-3.5 w-3.5" />
+            Batch baru
+          </button>
+        </div>
+      </div>
+
+      <section className="mt-4 flex flex-col gap-3 rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-cream px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-forest">
+              Form publik umum
+            </span>
+            <span className="font-mono text-[10px] text-zinc-400">/form</span>
+          </div>
+          <p className="mt-1 text-xs font-semibold text-zinc-900">
+            Form Katalog Utama &amp; Daftar Batch Terbuka
+          </p>
+          <p className="mt-0.5 text-[11px] text-zinc-500">
+            Satu tautan publik untuk pelanggan memilih katalog umum atau batch yang sedang dibuka.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void copyUrl("public-form", "/form")}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-700 transition hover:border-forest/30 hover:text-forest"
+          >
+            {copiedId === "public-form" ? "Tersalin!" : "Salin link"}
+          </button>
+          <Link
+            href="/form"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-700 transition hover:border-forest/30 hover:text-forest"
+          >
+            <ExternalLinkIcon className="h-3.5 w-3.5" />
+            Buka form
+          </Link>
+        </div>
+      </section>
+
+      {flash && (
+        <div
+          role={flash.type === "error" ? "alert" : "status"}
+          className={`mt-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-[11px] ${
+            flash.type === "error"
+              ? "border-red-200 bg-red-50 text-red-800"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800"
+          }`}
+        >
+          {flash.type === "error" ? (
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+          ) : (
+            <CheckIcon className="mt-0.5 h-4 w-4 shrink-0" />
+          )}
+          <p className="flex-1">{flash.message}</p>
+          <button
+            type="button"
+            onClick={() => setFlash(null)}
+            aria-label="Tutup notifikasi"
+            className="flex h-5 w-5 items-center justify-center rounded text-current/70 transition hover:bg-black/5"
+          >
+            <CloseIcon className="h-3 w-3" />
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="mt-5 grid gap-3 lg:grid-cols-2">
+          {[0, 1].map((item) => (
+            <div
+              key={item}
+              className="h-48 animate-pulse rounded-2xl border border-zinc-200 bg-white/70"
+            />
+          ))}
+        </div>
+      ) : loadError ? (
+        <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-5 text-center">
+          <p className="text-sm font-semibold text-red-800">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setLoadError(null);
+              setReloadToken((token) => token + 1);
+            }}
+            className="mt-3 inline-flex h-9 items-center justify-center rounded-lg bg-forest px-3.5 text-[11px] font-semibold text-white"
+          >
+            Coba lagi
+          </button>
+        </div>
+      ) : batches.length === 0 ? (
+        <div className="mt-5 rounded-2xl border border-dashed border-zinc-300 bg-white/60 px-6 py-10 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cream text-forest">
+            <SparklesIcon className="h-6 w-6" />
+          </span>
+          <h2 className="mt-3 text-sm font-semibold text-forest">
+            Belum ada batch custom
+          </h2>
+          <p className="mx-auto mt-1 max-w-md text-[11px] leading-relaxed text-zinc-500">
+            Buat batch pertama untuk menentukan produk, pertanyaan, dan tenggat
+            form pelanggan.
+          </p>
+          <button
+            type="button"
+            onClick={openNew}
+            className="mt-4 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest px-3.5 text-[11px] font-semibold text-white"
+          >
+            <PlusIcon className="h-3.5 w-3.5" />
+            Buat batch pertama
+          </button>
+        </div>
+      ) : (
+        <div className="mt-5 grid gap-3 lg:grid-cols-2">
+          {batches.map((batch) => {
+            const busy = busyId === batch.id;
+            const count = orderCounts.get(batch.id) ?? 0;
+
+            return (
+              <article
+                key={batch.id}
+                className="flex flex-col rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-[9px] font-semibold ring-1 ring-inset ${STATUS_STYLES[batch.status]}`}
+                      >
+                        {BATCH_STATUS_LABELS[batch.status]}
+                      </span>
+                      <span className="truncate font-mono text-[9px] text-zinc-400">
+                        /form?batch={batch.slug}
+                      </span>
+                    </div>
+                    <h2 className="mt-1.5 truncate text-sm font-semibold text-forest">
+                      {batch.title}
+                    </h2>
+                    <p className="mt-1 line-clamp-2 min-h-[28px] text-[11px] leading-relaxed text-zinc-500">
+                      {batch.description || "Tanpa deskripsi batch."}
+                    </p>
+                  </div>
+                  <SparklesIcon className="h-5 w-5 shrink-0 text-terracotta/50" />
+                </div>
+
+                <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#FAF8F3] px-3 py-2 text-center">
+                  <div>
+                    <dt className="text-[9px] text-zinc-400">Produk</dt>
+                    <dd className="text-xs font-bold text-forest">
+                      {batch.products.length}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[9px] text-zinc-400">Pertanyaan</dt>
+                    <dd className="text-xs font-bold text-forest">
+                      {batch.fields.length}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[9px] text-zinc-400">Pesanan masuk</dt>
+                    <dd className="text-xs font-bold text-forest">{count}</dd>
+                  </div>
+                </dl>
+
+                <p className="mt-2 text-[10px] text-zinc-400">
+                  {batch.deadline
+                    ? `Tutup ${formatShortDate(batch.deadline)}`
+                    : "Tanpa tenggat"}
+                  {" • "}
+                  diperbarui {formatShortDate(batch.updatedAt)}
+                </p>
+
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void copyLink(batch)}
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+                  >
+                    {copiedId === batch.id ? (
+                      <CheckIcon className="h-3 w-3 text-emerald-600" />
+                    ) : (
+                      <ExternalLinkIcon className="h-3 w-3" />
+                    )}
+                    {copiedId === batch.id ? "Tersalin" : "Salin link"}
+                  </button>
+                  <Link
+                    href={`/form?batch=${batch.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+                  >
+                    Buka form
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(batch)}
+                    className="inline-flex h-7 items-center rounded-lg border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void updateStatus(
+                        batch,
+                        batch.status === "open" ? "closed" : "open",
+                      )
+                    }
+                    className={`inline-flex h-7 items-center rounded-lg px-2 text-[10px] font-semibold transition disabled:opacity-50 ${
+                      batch.status === "open"
+                        ? "border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                        : "border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                    }`}
+                  >
+                    {batch.status === "open" ? "Tutup" : "Buka"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void removeBatch(batch)}
+                    aria-label={`Hapus batch ${batch.title}`}
+                    className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                  >
+                    <TrashIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {editor && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-3 sm:p-6">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="batch-editor-title"
+            className="relative my-2 w-full max-w-3xl rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-4 py-3 sm:px-5">
+              <div>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
+                  Form builder
+                </p>
+                <h2
+                  id="batch-editor-title"
+                  className="text-sm font-semibold text-forest"
+                >
+                  {editor.id ? "Edit batch" : "Batch baru"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={closeEditor}
+                aria-label="Tutup editor batch"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSave} className="space-y-5 px-4 py-4 sm:px-5">
+              <section>
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+                  Informasi batch
+                </h3>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  <label className="block sm:col-span-2">
+                    <FieldLabel>Judul batch *</FieldLabel>
+                    <input
+                      type="text"
+                      value={editor.title}
+                      onChange={(event) => updateTitle(event.target.value)}
+                      placeholder="Contoh: Open PO Februari 2027"
+                      className={fieldClass(editorErrors.title)}
+                    />
+                    <ErrorText message={editorErrors.title} />
+                  </label>
+
+                  <label className="block">
+                    <FieldLabel>Slug tautan *</FieldLabel>
+                    <div className="flex items-center rounded-lg border border-zinc-200 bg-white pl-2 text-[10px] text-zinc-400 focus-within:border-forest/40">
+                      <span className="shrink-0">/form?batch=</span>
+                      <input
+                        type="text"
+                        value={editor.slug}
+                        onChange={(event) => updateSlug(event.target.value)}
+                        placeholder="open-po-februari"
+                        className="h-9 w-full rounded-r-lg bg-transparent px-1 text-xs text-zinc-900 focus:outline-none"
+                      />
+                    </div>
+                    <ErrorText message={editorErrors.slug} />
+                  </label>
+
+                  <label className="block">
+                    <FieldLabel>Tutup batch (opsional)</FieldLabel>
+                    <input
+                      type="date"
+                      value={editor.deadline}
+                      onChange={(event) =>
+                        setEditor((previous) =>
+                          previous
+                            ? { ...previous, deadline: event.target.value }
+                            : previous,
+                        )
+                      }
+                      className={fieldClass(editorErrors.deadline)}
+                    />
+                    <ErrorText message={editorErrors.deadline} />
+                  </label>
+
+                  <label className="block sm:col-span-2">
+                    <FieldLabel>Deskripsi singkat</FieldLabel>
+                    <textarea
+                      value={editor.description}
+                      onChange={(event) =>
+                        setEditor((previous) =>
+                          previous
+                            ? { ...previous, description: event.target.value }
+                            : previous,
+                        )
+                      }
+                      rows={2}
+                      placeholder="Info tema batch, bahan, atau catatan penting untuk pelanggan."
+                      className="min-h-[56px] w-full resize-y rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+                    />
+                    <ErrorText message={editorErrors.description} />
+                  </label>
+
+                  <label className="block">
+                    <FieldLabel>Status</FieldLabel>
+                    <select
+                      value={editor.status}
+                      onChange={(event) =>
+                        setEditor((previous) =>
+                          previous
+                            ? {
+                                ...previous,
+                                status: event.target.value as BatchStatus,
+                              }
+                            : previous,
+                        )
+                      }
+                      className={fieldClass(editorErrors.status)}
+                    >
+                      {BATCH_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {BATCH_STATUS_LABELS[status]}
+                        </option>
+                      ))}
+                    </select>
+                    <ErrorText message={editorErrors.status} />
+                  </label>
+                </div>
+              </section>
+
+              <section>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+                      Produk batch
+                    </h3>
+                    <p className="text-[10px] text-zinc-400">
+                      Harga di sini yang dipakai server, bukan input pelanggan.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={addProductRow}
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+                  >
+                    <PlusIcon className="h-3 w-3" />
+                    Produk
+                  </button>
+                </div>
+                <ErrorText message={editorErrors.products} />
+
+                <div className="mt-2 space-y-2">
+                  {editor.products.map((row, index) => (
+                    <div
+                      key={row.id}
+                      className="rounded-xl border border-zinc-200 bg-[#FAF8F3] p-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-[10px] font-semibold text-zinc-500">
+                          Produk {index + 1}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => removeProductRow(row.id)}
+                          aria-label={`Hapus produk ${index + 1}`}
+                          className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 transition hover:bg-white hover:text-red-600"
+                        >
+                          <TrashIcon className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="mt-1.5 grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px]">
+                        <label className="block">
+                          <FieldLabel>Nama produk *</FieldLabel>
+                          <input
+                            type="text"
+                            value={row.name}
+                            onChange={(event) =>
+                              updateProductRow(row.id, {
+                                name: event.target.value,
+                              })
+                            }
+                            placeholder="Blouse Linen Sage"
+                            className={fieldClass(
+                              editorErrors[`product.${index}.name`],
+                            )}
+                          />
+                          <ErrorText
+                            message={editorErrors[`product.${index}.name`]}
+                          />
+                        </label>
+                        <label className="block">
+                          <FieldLabel>Harga (Rp) *</FieldLabel>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={1000}
+                            step={500}
+                            value={row.price}
+                            onChange={(event) =>
+                              updateProductRow(row.id, {
+                                price: event.target.value,
+                              })
+                            }
+                            placeholder="385000"
+                            className={fieldClass(
+                              editorErrors[`product.${index}.price`],
+                            )}
+                          />
+                          <ErrorText
+                            message={editorErrors[`product.${index}.price`]}
+                          />
+                        </label>
+                      </div>
+
+                      <label className="mt-2 block">
+                        <FieldLabel>Keterangan (opsional)</FieldLabel>
+                        <input
+                          type="text"
+                          value={row.description}
+                          onChange={(event) =>
+                            updateProductRow(row.id, {
+                              description: event.target.value,
+                            })
+                          }
+                          placeholder="Bahan, ukuran, atau detail singkat"
+                          className={fieldClass(
+                            editorErrors[`product.${index}.description`],
+                          )}
+                        />
+                        <ErrorText
+                          message={editorErrors[`product.${index}.description`]}
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+                      Pertanyaan custom
+                    </h3>
+                    <p className="text-[10px] text-zinc-400">
+                      Tambahkan pertanyaan khusus batch ini, mis. ukuran atau
+                      nama bordir.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={addFieldRow}
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+                  >
+                    <PlusIcon className="h-3 w-3" />
+                    Pertanyaan
+                  </button>
+                </div>
+                <ErrorText message={editorErrors.fields} />
+
+                {editor.fields.length === 0 ? (
+                  <p className="mt-2 rounded-xl border border-dashed border-zinc-200 px-3 py-3 text-[10px] text-zinc-400">
+                    Belum ada pertanyaan custom. Form tetap bisa dipakai dengan
+                    kolom standar.
+                  </p>
+                ) : (
+                  <div className="mt-2 space-y-2">
+                    {editor.fields.map((row, index) => (
+                      <div
+                        key={row.id}
+                        className="rounded-xl border border-zinc-200 bg-[#FAF8F3] p-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-[10px] font-semibold text-zinc-500">
+                            Pertanyaan {index + 1}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => removeFieldRow(row.id)}
+                            aria-label={`Hapus pertanyaan ${index + 1}`}
+                            className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 transition hover:bg-white hover:text-red-600"
+                          >
+                            <TrashIcon className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="mt-1.5 grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px]">
+                          <label className="block">
+                            <FieldLabel>Label pertanyaan *</FieldLabel>
+                            <input
+                              type="text"
+                              value={row.label}
+                              onChange={(event) =>
+                                updateFieldRow(row.id, {
+                                  label: event.target.value,
+                                })
+                              }
+                              placeholder="Ukuran"
+                              className={fieldClass(
+                                editorErrors[`field.${index}.label`],
+                              )}
+                            />
+                            <ErrorText
+                              message={editorErrors[`field.${index}.label`]}
+                            />
+                          </label>
+                          <label className="block">
+                            <FieldLabel>Tipe</FieldLabel>
+                            <select
+                              value={row.type}
+                              onChange={(event) =>
+                                updateFieldRow(row.id, {
+                                  type: event.target.value as BatchFieldType,
+                                })
+                              }
+                              className={fieldClass(
+                                editorErrors[`field.${index}.type`],
+                              )}
+                            >
+                              {BATCH_FIELD_TYPES.map((type) => (
+                                <option key={type} value={type}>
+                                  {FIELD_TYPE_LABELS[type]}
+                                </option>
+                              ))}
+                            </select>
+                            <ErrorText
+                              message={editorErrors[`field.${index}.type`]}
+                            />
+                          </label>
+                        </div>
+
+                        <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                          <label className="block">
+                            <FieldLabel>Placeholder (opsional)</FieldLabel>
+                            <input
+                              type="text"
+                              value={row.placeholder}
+                              onChange={(event) =>
+                                updateFieldRow(row.id, {
+                                  placeholder: event.target.value,
+                                })
+                              }
+                              placeholder="Contoh: S / M / L"
+                              className={fieldClass(
+                                editorErrors[`field.${index}.placeholder`],
+                              )}
+                            />
+                            <ErrorText
+                              message={
+                                editorErrors[`field.${index}.placeholder`]
+                              }
+                            />
+                          </label>
+
+                          <label className="flex items-end gap-1.5 pb-1.5 text-[10px] font-medium text-zinc-600">
+                            <input
+                              type="checkbox"
+                              checked={row.required}
+                              onChange={(event) =>
+                                updateFieldRow(row.id, {
+                                  required: event.target.checked,
+                                })
+                              }
+                              className="h-3.5 w-3.5 rounded border-zinc-300 accent-forest"
+                            />
+                            Wajib diisi
+                          </label>
+                        </div>
+
+                        {row.type === "select" && (
+                          <label className="mt-2 block">
+                            <FieldLabel>Opsi (satu per baris) *</FieldLabel>
+                            <textarea
+                              value={row.options}
+                              onChange={(event) =>
+                                updateFieldRow(row.id, {
+                                  options: event.target.value,
+                                })
+                              }
+                              rows={3}
+                              placeholder={"S\nM\nL\nXL"}
+                              className="min-h-[60px] w-full resize-y rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+                            />
+                            <ErrorText
+                              message={editorErrors[`field.${index}.options`]}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {editorMessage && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-[10px] font-medium text-red-700"
+                >
+                  {editorMessage}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+                <p className="text-[10px] text-zinc-400">
+                  Perubahan langsung berlaku pada tautan form batch ini.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={closeEditor}
+                    disabled={saving}
+                    className="inline-flex h-9 items-center justify-center rounded-lg border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-600 transition hover:bg-zinc-50 disabled:opacity-50"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest px-3.5 text-[11px] font-semibold text-white transition hover:bg-forest-700 disabled:opacity-60"
+                  >
+                    {saving ? (
+                      "Menyimpan…"
+                    ) : (
+                      <>
+                        <CheckIcon className="h-3.5 w-3.5" />
+                        {editor.id ? "Simpan perubahan" : "Buat batch"}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

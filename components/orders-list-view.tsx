@@ -24,6 +24,7 @@ import {
 import {
   ChevronRightIcon,
   CloseIcon,
+  ExternalLinkIcon,
   PlusIcon,
   SearchIcon,
 } from "./icons";
@@ -90,23 +91,33 @@ function OrderRow({ order }: { order: Order }) {
             {initials(order.customerName)}
           </span>
           <div className="min-w-0">
-            <p className="max-w-[150px] truncate text-xs font-semibold text-zinc-900">
+            <p className="max-w-[150px] truncate text-xs font-semibold text-zinc-900 xl:max-w-[240px]">
               {order.customerName}
             </p>
-            <p className="max-w-[150px] truncate text-[10px] text-zinc-400">
+            <p className="max-w-[150px] truncate text-[10px] text-zinc-400 xl:max-w-[240px]">
               {order.contact}
             </p>
+            {order.dp === 0 && order.proofImage && (
+              <span className="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold text-amber-800">
+                Verifikasi DP
+              </span>
+            )}
           </div>
         </div>
       </td>
 
       <td className="px-3 py-2.5">
-        <p className="max-w-[190px] truncate text-xs font-medium text-zinc-800">
+        <p className="max-w-[190px] truncate text-xs font-medium text-zinc-800 xl:max-w-[300px]">
           {order.product}
         </p>
-        <p className="max-w-[190px] truncate text-[10px] text-zinc-400">
+        <p className="max-w-[190px] truncate text-[10px] text-zinc-400 xl:max-w-[300px]">
           {order.variant || "—"}
         </p>
+        {order.batch && (
+          <p className="max-w-[190px] truncate text-[9px] font-semibold text-terracotta xl:max-w-[300px]">
+            {order.batch.title}
+          </p>
+        )}
       </td>
 
       <td className="whitespace-nowrap px-3 py-2.5">
@@ -238,13 +249,24 @@ export function OrdersListView() {
             Daftar pesanan aktif pada {SESSION_LABEL} dalam satu tabel ringkas.
           </p>
         </div>
-        <Link
-          href="/pesanan/baru"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2"
-        >
-          <PlusIcon className="h-4 w-4" />
-          Tambah PO
-        </Link>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Link
+            href="/form"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 text-sm font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
+          >
+            <ExternalLinkIcon className="h-4 w-4" />
+            Form publik
+          </Link>
+          <Link
+            href="/pesanan/baru"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2"
+          >
+            <PlusIcon className="h-4 w-4" />
+            Tambah manual
+          </Link>
+        </div>
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">

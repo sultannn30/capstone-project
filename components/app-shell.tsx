@@ -21,11 +21,14 @@ import {
   toggleSidebar,
 } from "@/lib/sidebar-store";
 import {
+  AlertIcon,
   BellIcon,
   ChartIcon,
+  CheckIcon,
   ClipboardListIcon,
   CloseIcon,
   HistoryIcon,
+  HomeIcon,
   LogoutIcon,
   MailIcon,
   MenuIcon,
@@ -33,6 +36,7 @@ import {
   PanelLeftOpenIcon,
   PlusIcon,
   RouteIcon,
+  SparklesIcon,
 } from "./icons";
 import { useOrders } from "./orders-provider";
 
@@ -49,6 +53,13 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   {
+    href: "/dashboard",
+    label: "Dashboard",
+    hint: "Ringkasan sesi",
+    icon: HomeIcon,
+    isActive: (pathname) => pathname === "/dashboard",
+  },
+  {
     href: "/pesanan",
     label: "Pesanan PO",
     hint: "Tabel & filter",
@@ -62,6 +73,13 @@ const NAV_ITEMS: NavItem[] = [
     hint: "Buat PO baru",
     icon: PlusIcon,
     isActive: (pathname) => pathname === "/pesanan/baru",
+  },
+  {
+    href: "/batch",
+    label: "Batch & Form",
+    hint: "Form publik & custom",
+    icon: SparklesIcon,
+    isActive: (pathname) => pathname.startsWith("/batch"),
   },
   {
     href: "/pelacakan",
@@ -127,10 +145,10 @@ function SidebarContent({
         }`}
       >
         <Link
-          href="/pesanan"
+          href="/dashboard"
           onClick={onNavigate}
           title={collapsed ? "KriyaTrack" : undefined}
-          aria-label={collapsed ? "KriyaTrack — Pesanan PO" : undefined}
+          aria-label={collapsed ? "KriyaTrack — Dashboard" : undefined}
           className={`flex min-w-0 items-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60 ${
             collapsed ? "justify-center gap-0" : "gap-3"
           }`}
@@ -341,7 +359,13 @@ function SidebarContent({
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { orders } = useOrders();
+  const {
+    orders,
+    importNotice,
+    dismissImportNotice,
+    storageWarning,
+    dismissStorageWarning,
+  } = useOrders();
   const [menuOpen, setMenuOpen] = useState(false);
   const collapsed = useSyncExternalStore(
     subscribeSidebar,
@@ -398,7 +422,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-forest px-4 py-3 text-white lg:hidden">
-          <Link href="/pesanan" className="flex items-center gap-2.5">
+          <Link href="/dashboard" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cream">
               <Image
                 src="/kriyatrack-k-logo.png"
@@ -438,8 +462,55 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1">
-          <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="min-w-0 flex-1">
+          <div className="w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            {importNotice ? (
+              <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[11px] text-emerald-900">
+                <CheckIcon className="h-4 w-4 shrink-0 text-emerald-600" />
+                <p className="flex-1">
+                  <strong className="font-semibold">
+                    {importNotice} pesanan baru
+                  </strong>{" "}
+                  dari form publik sudah ditambahkan ke tabel.
+                </p>
+                <Link
+                  href="/pesanan"
+                  onClick={dismissImportNotice}
+                  className="font-semibold text-emerald-800 underline-offset-2 hover:underline"
+                >
+                  Lihat tabel
+                </Link>
+                <button
+                  type="button"
+                  onClick={dismissImportNotice}
+                  aria-label="Tutup notifikasi pesanan baru"
+                  className="flex h-6 w-6 items-center justify-center rounded-md text-emerald-700 transition hover:bg-emerald-100"
+                >
+                  <CloseIcon className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
+            {storageWarning ? (
+              <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11px] text-amber-900">
+                <AlertIcon className="h-4 w-4 shrink-0 text-amber-600" />
+                <p className="flex-1">
+                  <strong className="font-semibold">
+                    Penyimpanan browser hampir penuh.
+                  </strong>{" "}
+                  Pesanan terbaru tetap tampil, tetapi perubahan bisa hilang
+                  setelah halaman dimuat ulang. Hapus pesanan lama atau bukti
+                  pembayaran yang sudah diverifikasi.
+                </p>
+                <button
+                  type="button"
+                  onClick={dismissStorageWarning}
+                  aria-label="Tutup peringatan penyimpanan"
+                  className="flex h-6 w-6 items-center justify-center rounded-md text-amber-700 transition hover:bg-amber-100"
+                >
+                  <CloseIcon className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
             {children}
           </div>
         </main>

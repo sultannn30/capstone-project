@@ -9,12 +9,24 @@ import {
 } from "./orders";
 import { SEED_ORDERS } from "./seed-orders";
 import { STATUS_NOTES } from "./status";
-import type { CreateOrderInput, Order, OrderStatus } from "./types";
+import type {
+  CreateOrderInput,
+  Order,
+  OrderStatus,
+  PublicSubmission,
+} from "./types";
 
 const STORAGE_KEY = "kriyatrack.orders.v1";
 
+/** Dipancarkan saat penulisan localStorage gagal (mis. kuota penuh). */
+export const STORAGE_ERROR_EVENT = "kriyatrack:storage-error";
+
 export type AdvanceResult =
   | { ok: true; status: OrderStatus }
+  | { ok: false; message: string };
+
+export type RecordDpResult =
+  | { ok: true; dp: number }
   | { ok: false; message: string };
 
 type StoredOrder = Omit<Order, "updatedAt"> & { updatedAt?: string };
@@ -72,7 +84,8 @@ function persist() {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
   } catch {
-    // Abaikan kegagalan penyimpanan (mode privat / kuota penuh).
+    // Mode privat / kuota penuh: beri tahu dashboard lewat event.
+    window.dispatchEvent(new CustomEvent(STORAGE_ERROR_EVENT));
   }
 }
 
@@ -101,13 +114,21 @@ export function getServerSnapshot() {
   return SEED_ORDERS;
 }
 
-export function addOrder(input: CreateOrderInput) {
-  const createdAt = new Date().toISOString();
+type AddOrderOptions = {
+  /** ID deterministik dipakai saat mengimpor pengajuan form publik. */
+  id?: string;
+  /** Waktu asli pengajuan agar umur pesanan dan alert tetap akurat. */
+  createdAt?: string;
+};
+
+export function addOrder(input: CreateOrderInput, options?: AddOrderOptions) {
+  const createdAt = options?.createdAt ?? new Date().toISOString();
   const created: Order = {
     id:
-      typeof crypto !== "undefined" && "randomUUID" in crypto
+      options?.id ??
+      (typeof crypto !== "undefined" && "randomUUID" in crypto
         ? crypto.randomUUID()
-        : `ord-${Date.now()}`,
+        : `ord-${Date.now()}`),
     code: buildOrderCode(orders),
     session: SESSION_LABEL,
     customerName: input.customerName.trim(),
@@ -119,6 +140,8 @@ export function addOrder(input: CreateOrderInput) {
     dp: input.dp,
     shippingAddress: input.shippingAddress.trim(),
     notes: input.notes?.trim() || undefined,
+    proofImage: input.proofImage || undefined,
+    batch: input.batch,
     status: "DP",
     createdAt,
     updatedAt: createdAt,
@@ -136,14 +159,90 @@ export function addOrder(input: CreateOrderInput) {
 }
 
 export function markPaid(id: string) {
+  const order = orders.find((item) => item.id === id);
+  if (!order) return;
+
   const updatedAt = new Date().toISOString();
   commit(
-    orders.map((order) =>
-      order.id === id
-        ? { ...order, dp: orderTotal(order), updatedAt }
-        : order,
+    orders.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            dp: orderTotal(item),
+            updatedAt,
+            history: [
+              ...item.history,
+              {
+                status: item.status,
+                at: updatedAt,
+                note: `Pelunasan ${new Intl.NumberFormat("id-ID", {
+                  style: "currency",
+                  currency: "IDR",
+                  maximumFractionDigits: 0,
+                }).format(remainingBalance(item))} dicatat. Sisa pembayaran Rp 0.`,
+              },
+            ],
+          }
+        : item,
     ),
   );
+}
+
+/**
+ * Mencatat nominal DP/terbayar setelah pemilik memverifikasi bukti transfer.
+ * Nilai selalu dijepit ke rentang 0..total agar tidak pernah melebihi harga.
+ */
+export function recordDp(id: string, amount: number): RecordDpResult {
+  const order = orders.find((item) => item.id === id);
+  if (!order) {
+    return { ok: false, message: "Pesanan tidak ditemukan." };
+  }
+
+  const total = orderTotal(order);
+  if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount < 0) {
+    return {
+      ok: false,
+      message: "Nominal DP harus bilangan bulat dan tidak boleh negatif.",
+    };
+  }
+  if (amount > total) {
+    return {
+      ok: false,
+      message: "Nominal DP tidak boleh melebihi total harga pesanan.",
+    };
+  }
+
+  const updatedAt = new Date().toISOString();
+  const formatted = new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+
+  commit(
+    orders.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            dp: amount,
+            updatedAt,
+            history: [
+              ...item.history,
+              {
+                status: item.status,
+                at: updatedAt,
+                note:
+                  amount === 0
+                    ? "Nominal DP dikosongkan kembali (belum ada pembayaran diverifikasi)."
+                    : `Pembayaran ${formatted} dicatat${item.proofImage ? " setelah verifikasi bukti transfer" : ""}.`,
+              },
+            ],
+          }
+        : item,
+    ),
+  );
+
+  return { ok: true, dp: amount };
 }
 
 export function advanceStatus(id: string): AdvanceResult {
@@ -186,4 +285,32 @@ export function advanceStatus(id: string): AdvanceResult {
   );
 
   return { ok: true, status: next };
+}
+
+/**
+ * Mengubah pengajuan form publik menjadi pesanan di dashboard.
+ * Memakai ID pengajuan sebagai ID pesanan agar beberapa tab tidak membuat
+ * duplikat saat menarik data yang sama dari API.
+ */
+export type ImportSubmissionResult = "imported" | "duplicate" | "failed";
+
+export function importSubmission(
+  submission: PublicSubmission,
+): ImportSubmissionResult {
+  load();
+
+  if (orders.some((order) => order.id === submission.id)) {
+    return "duplicate";
+  }
+
+  try {
+    addOrder(submission.payload, {
+      id: submission.id,
+      createdAt: submission.submittedAt,
+    });
+    return "imported";
+  } catch {
+    // Jangan tandai terimpor bila penulisan gagal, supaya bisa dicoba lagi.
+    return "failed";
+  }
 }

@@ -1,19 +1,22 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatCurrency, formatDateTime, initials } from "@/lib/format";
 import {
   isFullyPaid,
   nextStatus,
   orderTotal,
   remainingBalance,
-} from "@/lib/orders";import { STATUS_NOTES } from "@/lib/status";
+} from "@/lib/orders";
+import { STATUS_NOTES } from "@/lib/status";
 import {
   AlertIcon,
   ArrowLeftIcon,
   CheckIcon,
   ChevronRightIcon,
+  CloseIcon,
   WalletIcon,
 } from "./icons";
 import { useOrders } from "./orders-provider";
@@ -34,10 +37,31 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 export function OrderDetailView({ orderId }: { orderId: string }) {
-  const { orders, advanceStatus, markPaid } = useOrders();
+  const { orders, advanceStatus, markPaid, recordDp } = useOrders();
   const [message, setMessage] = useState<ActionMessage | null>(null);
+  // null = ikut nilai tersimpan; string = hasil ketikan pengguna.
+  const [dpInput, setDpInput] = useState<string | null>(null);
+  const [proofOpen, setProofOpen] = useState(false);
 
   const order = orders.find((item) => item.id === orderId);
+  const dpValue = dpInput ?? (order && order.dp > 0 ? String(order.dp) : "");
+
+  useEffect(() => {
+    if (!proofOpen) return;
+
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setProofOpen(false);
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKey);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [proofOpen]);
 
   if (!order) {
     return (
@@ -70,6 +94,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
     ? "Kembali ke Riwayat Pesanan"
     : "Kembali ke Pelacakan Status";
   const history = [...order.history].reverse();
+  const needsDpVerification =
+    !completed && order.dp === 0 && Boolean(order.proofImage);
 
   function handleAdvance() {
     if (!order) return;
@@ -79,6 +105,27 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         ? { type: "success", text: `Status berhasil diperbarui ke ${result.status}.` }
         : { type: "error", text: result.message },
     );
+  }
+
+  function handleRecordDp() {
+    if (!order) return;
+
+    const parsed = Number(dpValue);
+    if (!dpValue.trim() || !Number.isFinite(parsed)) {
+      setMessage({ type: "error", text: "Isi nominal DP terlebih dahulu." });
+      return;
+    }
+
+    const result = recordDp(order.id, Math.round(parsed));
+    setMessage(
+      result.ok
+        ? {
+            type: "success",
+            text: `Nominal DP ${formatCurrency(result.dp)} tercatat di pembayaran dan riwayat.`,
+          }
+        : { type: "error", text: result.message },
+    );
+    if (result.ok) setDpInput(null);
   }
 
   function handleMarkPaid() {
@@ -118,8 +165,14 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             </p>
           </div>
         </div>
-        <div className="sm:pt-1">
+        <div className="flex flex-wrap items-center gap-2 sm:pt-1">
           <StatusPill status={order.status} />
+          {needsDpVerification && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+              <AlertIcon className="h-3 w-3" />
+              Perlu verifikasi DP
+            </span>
+          )}
         </div>
       </div>
 
@@ -149,6 +202,18 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               <InfoRow label="Kontak" value={order.contact} />
               <InfoRow label="Produk" value={order.product} />
               <InfoRow label="Spesifikasi custom" value={order.variant || "—"} />
+              {order.batch && (
+                <>
+                  <InfoRow label="Batch PO" value={order.batch.title} />
+                  {order.batch.answers.map((answer) => (
+                    <InfoRow
+                      key={answer.fieldId}
+                      label={answer.label}
+                      value={answer.value || "—"}
+                    />
+                  ))}
+                </>
+              )}
               <InfoRow
                 label="Kuantitas"
                 value={`${order.quantity} pcs × ${formatCurrency(order.unitPrice)}`}
@@ -158,12 +223,43 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             </dl>
           </section>
 
+          {order.proofImage && (
+            <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold text-forest">
+                  Bukti pembayaran
+                </h2>
+                <span className="text-[10px] text-zinc-400">
+                  Dilampirkan lewat form publik
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProofOpen(true)}
+                aria-label={`Perbesar bukti pembayaran ${order.code}`}
+                className="mt-3 block w-full cursor-zoom-in overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 transition hover:border-forest/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
+              >
+                <Image
+                  src={order.proofImage}
+                  alt={`Bukti pembayaran ${order.code}`}
+                  width={960}
+                  height={640}
+                  unoptimized
+                  className="max-h-80 w-full object-contain"
+                />
+              </button>
+              <p className="mt-2 text-[10px] text-zinc-400">
+                Klik gambar untuk melihat ukuran penuh.
+              </p>
+            </section>
+          )}
+
           <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
             <h2 className="text-xs font-semibold text-forest">
-              Riwayat perubahan status
+              Riwayat pesanan
             </h2>
             <p className="mt-0.5 text-[10px] text-zinc-400">
-              Urutan terbaru di atas, lengkap dengan waktu perubahan.
+              Perubahan status dan pencatatan pembayaran, terbaru di atas.
             </p>
 
             <ol className="relative mt-4 space-y-4 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-zinc-200">
@@ -256,6 +352,72 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               </span>
             </div>
 
+            {needsDpVerification && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-[10px] leading-relaxed text-amber-900">
+                <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <p>
+                  Bukti transfer sudah dilampirkan, tetapi belum ada nominal DP
+                  yang dicatat. Cocokkan bukti lalu isi nominal di bawah.
+                </p>
+              </div>
+            )}
+
+            {!completed && (
+              <div className="mt-3 rounded-xl border border-zinc-200 bg-[#FAF8F3] p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="dp-amount"
+                    className="text-[10px] font-semibold text-zinc-600"
+                  >
+                    DP / terbayar (Rp)
+                  </label>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      disabled={total <= 0}
+                      onClick={() => setDpInput(String(Math.round(total / 2)))}
+                      className="rounded-md bg-white px-1.5 py-0.5 text-[9px] font-semibold text-zinc-600 ring-1 ring-inset ring-zinc-200 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      50%
+                    </button>
+                    <button
+                      type="button"
+                      disabled={total <= 0}
+                      onClick={() => setDpInput(String(total))}
+                      className="rounded-md bg-white px-1.5 py-0.5 text-[9px] font-semibold text-zinc-600 ring-1 ring-inset ring-zinc-200 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Lunas
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-1.5 flex gap-2">
+                  <input
+                    id="dp-amount"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={total}
+                    step={500}
+                    value={dpValue}
+                    onChange={(event) => setDpInput(event.target.value)}
+                    placeholder={String(Math.round(total / 2))}
+                    className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleRecordDp}
+                    className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-forest px-3 text-[11px] font-semibold text-white transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+                  >
+                    Simpan
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[10px] leading-relaxed text-zinc-400">
+                  Isi sesuai bukti transfer yang sudah diverifikasi. Perubahan
+                  nominal tercatat di riwayat pesanan.
+                </p>
+              </div>
+            )}
+
             {remaining > 0 ? (
               <button
                 type="button"
@@ -344,6 +506,40 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           </section>
         </aside>
       </div>
+
+      {proofOpen && order.proofImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Bukti pembayaran ${order.code}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+        >
+          <button
+            type="button"
+            aria-label="Tutup bukti pembayaran"
+            onClick={() => setProofOpen(false)}
+            className="absolute inset-0 cursor-zoom-out"
+          />
+          <div className="relative w-full max-w-3xl">
+            <button
+              type="button"
+              onClick={() => setProofOpen(false)}
+              aria-label="Tutup bukti pembayaran"
+              className="absolute -top-10 right-0 flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/20 sm:-right-10 sm:top-0"
+            >
+              <CloseIcon className="h-5 w-5" />
+            </button>
+            <Image
+              src={order.proofImage}
+              alt={`Bukti pembayaran ${order.code}`}
+              width={1600}
+              height={1200}
+              unoptimized
+              className="max-h-[85vh] w-full rounded-xl bg-white object-contain shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

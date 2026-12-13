@@ -64,7 +64,7 @@ export function LoginForm() {
       message: `Berhasil masuk sebagai ${DEMO_ACCOUNT.email}.`,
     });
     startSession(rememberMe);
-    window.setTimeout(() => router.replace("/pesanan"), 450);
+    window.setTimeout(() => router.replace("/dashboard"), 450);
   }
 
   return (

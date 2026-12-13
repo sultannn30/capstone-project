@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { CATALOG_PRODUCTS, findCatalogProduct } from "@/lib/catalog";
 import { formatCurrency } from "@/lib/format";
 import type {
   CreateOrderInput,
@@ -10,7 +11,7 @@ import type {
   OrderFormField,
   OrderFormValues,
 } from "@/lib/types";
-import { ArrowLeftIcon, CheckIcon, WalletIcon } from "./icons";
+import { ArrowLeftIcon, CheckIcon, ExternalLinkIcon, WalletIcon } from "./icons";
 import { useOrders } from "./orders-provider";
 
 const INITIAL_FORM: OrderFormValues = {
@@ -25,12 +26,7 @@ const INITIAL_FORM: OrderFormValues = {
   notes: "",
 };
 
-const PRODUCT_OPTIONS = [
-  "Blouse Linen Sage",
-  "Kemeja Cropped Butter",
-  "Tote Bag Kanvas Sulam",
-  "Set 3 Jepit Pita Satin",
-] as const;
+const PRODUCT_OPTIONS = CATALOG_PRODUCTS.map((product) => product.name);
 
 const FIELD_IDS: Record<OrderFormField, string> = {
   customerName: "customer-name",
@@ -146,6 +142,7 @@ export function CreateOrderForm() {
   const [form, setForm] = useState<OrderFormValues>(INITIAL_FORM);
   const [errors, setErrors] = useState<OrderFormErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const quantity = Number(form.quantity) || 0;
   const unitPrice = Number(form.unitPrice) || 0;
@@ -153,6 +150,7 @@ export function CreateOrderForm() {
   const total = quantity * unitPrice;
   const remaining = Math.max(total - dp, 0);
   const paidPct = total > 0 ? Math.min(Math.round((dp / total) * 100), 100) : 0;
+  const catalogMatch = findCatalogProduct(form.product.trim());
 
   function update(field: OrderFormField, value: string): void {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -162,6 +160,33 @@ export function CreateOrderForm() {
       delete next[field];
       return next;
     });
+  }
+
+  /** Memilih produk katalog sekaligus mengisi harga satuannya. */
+  function updateProduct(value: string): void {
+    const match = findCatalogProduct(value.trim());
+    setForm((previous) => ({
+      ...previous,
+      product: value,
+      unitPrice: match ? String(match.price) : previous.unitPrice,
+    }));
+    setErrors((previous) => {
+      if (!previous.product && !previous.unitPrice) return previous;
+      const next = { ...previous };
+      delete next.product;
+      if (match) delete next.unitPrice;
+      return next;
+    });
+  }
+
+  async function copyPublicLink(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/form`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -216,6 +241,45 @@ export function CreateOrderForm() {
           <span className="font-semibold text-terracotta">*</span> wajib diisi
           sebelum pesanan disimpan.
         </p>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-dashed border-forest/25 bg-white/70 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cream text-forest">
+            <ExternalLinkIcon className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-xs font-semibold text-forest">
+              Form publik untuk pelanggan
+            </p>
+            <p className="mt-0.5 max-w-lg text-[11px] leading-relaxed text-zinc-500">
+              Bagikan link{" "}
+              <code className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[10px] text-forest">
+                /form
+              </code>
+              . Pelanggan mengisi sendiri, lalu pesanannya otomatis masuk ke
+              tabel Pesanan PO.
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <button
+            type="button"
+            onClick={copyPublicLink}
+            className="inline-flex h-9 items-center justify-center rounded-lg bg-forest px-3 text-[11px] font-semibold text-white transition hover:bg-forest-700"
+          >
+            {copied ? "Tersalin" : "Salin link"}
+          </button>
+          <Link
+            href="/form"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+          >
+            Buka form
+            <ExternalLinkIcon className="h-3 w-3" />
+          </Link>
+        </div>
       </div>
 
       <form
@@ -299,7 +363,7 @@ export function CreateOrderForm() {
                   type="text"
                   list="product-options"
                   value={form.product}
-                  onChange={(event) => update("product", event.target.value)}
+                  onChange={(event) => updateProduct(event.target.value)}
                   placeholder="Pilih atau tulis produk"
                   autoComplete="off"
                   aria-invalid={Boolean(errors.product)}
@@ -366,6 +430,11 @@ export function CreateOrderForm() {
                   className={inputClass(errors.unitPrice)}
                 />
                 <FieldError id="unit-price-error" message={errors.unitPrice} />
+                {catalogMatch && (
+                  <p className="mt-1 text-[10px] font-medium text-emerald-700">
+                    Produk katalog — harga {formatCurrency(catalogMatch.price)} terisi otomatis.
+                  </p>
+                )}
               </div>
             </div>
           </section>
