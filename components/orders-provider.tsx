@@ -13,6 +13,7 @@ import {
 import {
   addOrder as addOrderToStore,
   advanceStatus as advanceStatusInStore,
+  deleteOrder as deleteOrderInStore,
   getServerSnapshot,
   getSnapshot,
   importSubmission,
@@ -20,6 +21,7 @@ import {
   recordDp as recordDpInStore,
   STORAGE_ERROR_EVENT,
   subscribe,
+  updateOrder as updateOrderInStore,
   type AdvanceResult,
   type RecordDpResult,
 } from "@/lib/orders-store";
@@ -32,6 +34,8 @@ import type {
 type OrdersContextValue = {
   orders: Order[];
   addOrder: (input: CreateOrderInput) => Order;
+  updateOrder: (id: string, patch: Partial<Pick<Order, "customerName" | "contact" | "product" | "size" | "color" | "variant" | "quantity" | "notes" | "shippingAddress">>) => boolean;
+  deleteOrder: (id: string) => boolean;
   markPaid: (id: string) => void;
   recordDp: (id: string, amount: number) => RecordDpResult;
   advanceStatus: (id: string) => AdvanceResult;
@@ -140,6 +144,8 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     () => ({
       orders,
       addOrder: addOrderToStore,
+      updateOrder: updateOrderInStore,
+      deleteOrder: deleteOrderInStore,
       markPaid: markPaidInStore,
       recordDp: recordDpInStore,
       advanceStatus: advanceStatusInStore,

@@ -1,3 +1,4 @@
+import { normalizeVariantOptions } from "./order-items";
 import {
   BATCH_FIELD_TYPES,
   BATCH_STATUSES,
@@ -152,7 +153,7 @@ export function parseBatchInput(value: unknown): BatchInputResult {
 
     const item = entry as Record<string, unknown>;
     const name = readText(item.name);
-    const price = Math.round(Number(item.price));
+    const price = Math.max(0, Math.round(Number(item.price) || 0));
     const detail = readText(item.description);
 
     if (name.length < 2) {
@@ -161,9 +162,7 @@ export function parseBatchInput(value: unknown): BatchInputResult {
       errors[`product.${index}.name`] = "Nama produk maksimal 80 karakter.";
     }
 
-    if (!Number.isFinite(price) || price < 1_000) {
-      errors[`product.${index}.price`] = "Harga minimal Rp 1.000.";
-    } else if (price > 100_000_000) {
+    if (price > 100_000_000) {
       errors[`product.${index}.price`] = "Harga maksimal Rp 100.000.000.";
     }
 
@@ -171,11 +170,26 @@ export function parseBatchInput(value: unknown): BatchInputResult {
       errors[`product.${index}.description`] = "Keterangan maksimal 160 karakter.";
     }
 
+    const sizes = normalizeVariantOptions(item.sizes);
+    const colors = normalizeVariantOptions(item.colors);
+    if (Array.isArray(item.sizes) && item.sizes.length > 0 && sizes.length === 0) {
+      errors[`product.${index}.sizes`] = "Opsi size tidak valid.";
+    }
+    if (
+      Array.isArray(item.colors) &&
+      item.colors.length > 0 &&
+      colors.length === 0
+    ) {
+      errors[`product.${index}.colors`] = "Opsi warna tidak valid.";
+    }
+
     products.push({
       id: readId(item.id, `product-${index + 1}`, usedProductIds),
       name,
       price: Number.isFinite(price) ? price : 0,
       description: detail || undefined,
+      sizes,
+      colors,
     });
   });
 

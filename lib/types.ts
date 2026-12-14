@@ -59,6 +59,10 @@ export type BatchProduct = {
   name: string;
   price: number;
   description?: string;
+  /** Opsi dropdown Size. Kosong berarti produk memakai "All Size". */
+  sizes?: string[];
+  /** Opsi dropdown Varian Warna. */
+  colors?: string[];
 };
 
 /** Satu batch Open PO dengan form, produk, dan pertanyaan customnya sendiri. */
@@ -97,13 +101,16 @@ export type Order = {
   customerName: string;
   contact: string;
   product: string;
+  /** Opsional agar data lama tanpa kolom ini tetap terbaca. */
+  size?: string;
+  color?: string;
   variant: string;
   quantity: number;
   unitPrice: number;
   dp: number;
   shippingAddress: string;
   notes?: string;
-  /** Bukti pembayaran opsional dari form publik (data URL gambar). */
+  /** Hanya untuk data lama: form baru tidak lagi mengirim bukti gambar. */
   proofImage?: string;
   /** Diisi bila pesanan berasal dari form batch custom. */
   batch?: BatchOrderInfo;
@@ -117,35 +124,40 @@ export type Order = {
   history: StatusHistoryEntry[];
 };
 
-/** Nilai mentah form; angka masih berupa string agar ramah input pengguna. */
+/** Satu kartu item dengan empat atribut tetap: produk, size, warna, jumlah. */
+export type OrderItemValue = {
+  product: string;
+  size: string;
+  color: string;
+  quantity: string;
+};
+
+/** Nilai mentah form admin; angka masih berupa string agar ramah input. */
 export type OrderFormValues = {
   customerName: string;
   contact: string;
-  product: string;
-  variant: string;
-  quantity: string;
-  unitPrice: string;
-  dp: string;
-  shippingAddress: string;
   notes: string;
+  items: OrderItemValue[];
 };
 
-export type OrderFormField = keyof OrderFormValues;
+export type OrderFormField = keyof Omit<OrderFormValues, "items">;
 
-export type OrderFormErrors = Partial<Record<OrderFormField, string>>;
+/** Kuncinya bisa field identitas atau `items.<index>.<field>`. */
+export type OrderFormErrors = Record<string, string>;
 
 /** Payload siap kirim ke store/database; semua angka sudah bertipe number. */
 export type CreateOrderInput = {
   customerName: string;
   contact: string;
   product: string;
+  size: string;
+  color: string;
   variant: string;
   quantity: number;
   unitPrice: number;
   dp: number;
   shippingAddress: string;
   notes?: string;
-  proofImage?: string;
   batch?: BatchOrderInfo;
 };
 
@@ -170,37 +182,35 @@ export type OrderFilterState = {
   sort: OrderSortKey;
 };
 
-/** Nilai mentah form publik; harga satuan diambil dari katalog, bukan input. */
+/** Nilai mentah form publik: identitas, catatan, dan item saja. */
 export type PublicOrderFormValues = {
   customerName: string;
   contact: string;
-  shippingAddress: string;
-  product: string;
-  variant: string;
-  quantity: string;
-  proofImage: string;
   notes: string;
+  items: OrderItemValue[];
 };
 
-export type PublicOrderFormField = keyof PublicOrderFormValues;
+export type PublicOrderFormField = keyof Omit<PublicOrderFormValues, "items">;
 
-export type PublicOrderFormErrors = Partial<
-  Record<PublicOrderFormField, string>
->;
+/** Kuncinya bisa field identitas atau `items.<index>.<field>`. */
+export type PublicOrderFormErrors = Record<string, string>;
 
-/** Payload yang dikirim pelanggan ke API form publik. */
+/** Payload yang dikirim pelanggan ke API form publik (satu payload per item). */
 export type PublicOrderPayload = {
   customerName: string;
   contact: string;
+  /** Kompatibilitas data lama: diisi dari catatan/alamat di form. */
   shippingAddress: string;
   product: string;
+  size: string;
+  color: string;
   variant: string;
   quantity: number;
   unitPrice: number;
   dp: number;
   notes?: string;
-  /** Opsional, data URL hasil kompresi di browser. */
-  proofImage?: string;
+  /** Diisi saat form umum memakai produk dari batch aktif. */
+  batchSlug?: string;
   /** Diisi server untuk pengajuan dari form batch custom. */
   batch?: BatchOrderInfo;
 };
@@ -241,19 +251,4 @@ export type SubmissionAckResponse = {
   ok: boolean;
   updated?: number;
   message?: string;
-};
-
-export type ForecastResponse = {
-  month: string;
-  predictedRevenue: number;
-  growthPct: number;
-  confidencePct: number;
-  generatedAt: string;
-  source: string;
-  basis: {
-    averageOrderValue: number;
-    paidOrders: number;
-    sessionsAnalyzed: number;
-  };
-  note: string;
 };

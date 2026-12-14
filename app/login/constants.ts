@@ -5,16 +5,16 @@ export const DEMO_ACCOUNT = {
 } as const;
 
 export const PREVIEW_SIDEBAR_ITEMS = [
+  "Dashboard",
   "Pesanan PO",
-  "Input Pesanan",
-  "Pelacakan Status",
-  "Prediksi Omzet",
+  "Form & Batch",
+  "Pengaturan",
 ] as const;
 
 export const PREVIEW_METRICS = [
   { label: "PO Aktif", value: "18" },
   { label: "Sisa Tagihan", value: "Rp 1,4jt" },
-  { label: "Prediksi Omzet", value: "+12,4%", highlight: true },
+  { label: "Ringkasan AI", value: "3 poin", highlight: true },
 ] as const;
 
 export const PREVIEW_ORDERS = [

@@ -20,6 +20,6 @@ export const config = {
     "/pelacakan/:path*",
     "/riwayat/:path*",
     "/alert/:path*",
-    "/prediksi/:path*",
+    "/pengaturan/:path*",
   ],
 };

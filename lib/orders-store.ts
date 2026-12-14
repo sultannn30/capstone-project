@@ -134,13 +134,14 @@ export function addOrder(input: CreateOrderInput, options?: AddOrderOptions) {
     customerName: input.customerName.trim(),
     contact: input.contact.trim(),
     product: input.product.trim(),
+    size: (input.size ?? "").trim(),
+    color: (input.color ?? "").trim(),
     variant: input.variant.trim(),
     quantity: input.quantity,
     unitPrice: input.unitPrice,
     dp: input.dp,
     shippingAddress: input.shippingAddress.trim(),
     notes: input.notes?.trim() || undefined,
-    proofImage: input.proofImage || undefined,
     batch: input.batch,
     status: "DP",
     createdAt,
@@ -192,6 +193,49 @@ export function markPaid(id: string) {
  * Mencatat nominal DP/terbayar setelah pemilik memverifikasi bukti transfer.
  * Nilai selalu dijepit ke rentang 0..total agar tidak pernah melebihi harga.
  */
+export function deleteOrder(id: string): boolean {
+  load();
+  const exists = orders.some((item) => item.id === id);
+  if (!exists) return false;
+  commit(orders.filter((item) => item.id !== id));
+  return true;
+}
+
+export function updateOrder(
+  id: string,
+  patch: Partial<Pick<Order, "customerName" | "contact" | "product" | "size" | "color" | "variant" | "quantity" | "notes" | "shippingAddress">>,
+): boolean {
+  load();
+  const order = orders.find((item) => item.id === id);
+  if (!order) return false;
+  const updatedAt = new Date().toISOString();
+  commit(
+    orders.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            ...patch,
+            customerName: (patch.customerName ?? item.customerName).trim(),
+            contact: (patch.contact ?? item.contact).trim(),
+            product: (patch.product ?? item.product).trim(),
+            size: (patch.size ?? item.size ?? "").trim(),
+            color: (patch.color ?? item.color ?? "").trim(),
+            variant: (patch.variant ?? item.variant).trim(),
+            notes: (patch.notes ?? item.notes ?? "").trim() || undefined,
+            shippingAddress: (patch.shippingAddress ?? item.shippingAddress).trim(),
+            quantity: patch.quantity ?? item.quantity,
+            updatedAt,
+            history: [
+              ...item.history,
+              { status: item.status, at: updatedAt, note: "Detail pesanan diperbarui manual." },
+            ],
+          }
+        : item,
+    ),
+  );
+  return true;
+}
+
 export function recordDp(id: string, amount: number): RecordDpResult {
   const order = orders.find((item) => item.id === id);
   if (!order) {

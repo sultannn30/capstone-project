@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(contentLength) && contentLength > 4_000_000) {
     return NextResponse.json(
-      { ok: false, message: "Data pesanan terlalu besar. Perkecil gambar bukti." },
+      { ok: false, message: "Data pesanan terlalu besar." },
       { status: 413 },
     );
   }
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
 
       payload = resolved.payload;
     } else {
-      const parsed = parsePublicPayload(body);
+      const parsed = await parsePublicPayload(body);
 
       if (!parsed.ok) {
         return NextResponse.json(

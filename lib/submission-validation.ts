@@ -3,11 +3,17 @@ import {
   validateBatchAnswers,
   type BatchAnswerInput,
 } from "./batch";
-import { isValidProofImage, MAX_PROOF_DATA_URL_LENGTH } from "./public-order";
-import type {
-  OrderBatch,
-  PublicOrderPayload,
-} from "./types";
+import {
+  batchProductOptions,
+  colorOptionsFor,
+  DEFAULT_COLOR,
+  DEFAULT_SIZE,
+  MAX_ITEM_QUANTITY,
+  orderItemVariant,
+  sizeOptionsFor,
+} from "./order-items";
+import { getBatchBySlug } from "./server/batches";
+import type { OrderBatch, PublicOrderPayload } from "./types";
 
 type ParseSuccess = { ok: true; payload: PublicOrderPayload };
 
@@ -22,8 +28,8 @@ export type ParsePublicPayloadResult = ParseSuccess | ParseFailure;
 const LIMITS = {
   customerName: 80,
   contact: 60,
-  shippingAddress: 240,
-  variant: 160,
+  size: 60,
+  color: 60,
   notes: 500,
 } as const;
 
@@ -38,31 +44,13 @@ function fail(
   return { ok: false, message, errors };
 }
 
-/**
- * Validasi sisi server untuk pengajuan form publik. Harga selalu diambil dari
- * katalog, sehingga nominal yang dikirim klien tidak bisa dimanipulasi.
- */
-export function parsePublicPayload(
-  value: unknown,
-): ParsePublicPayloadResult {
-  if (!value || typeof value !== "object") {
-    return fail("Data pesanan tidak valid.", {
-      customerName: "Data pesanan tidak valid.",
-    });
-  }
-
-  const record = value as Record<string, unknown>;
-
+function validateCore(
+  record: Record<string, unknown>,
+  errors: Record<string, string>,
+): void {
   const customerName = readText(record.customerName);
   const contact = readText(record.contact);
-  const shippingAddress = readText(record.shippingAddress);
-  const variant = readText(record.variant);
-  const notes = readText(record.notes);
-  const proofImage = readText(record.proofImage);
-  const product = findCatalogProduct(readText(record.product));
-  const quantity = Number(record.quantity);
-
-  const errors: Record<string, string> = {};
+  const notes = typeof record.notes === "string" ? record.notes.trim() : "";
 
   if (!customerName) {
     errors.customerName = "Nama wajib diisi.";
@@ -76,35 +64,109 @@ export function parsePublicPayload(
     errors.contact = `Kontak maksimal ${LIMITS.contact} karakter.`;
   }
 
-  if (!shippingAddress) {
-    errors.shippingAddress = "Alamat pengiriman wajib diisi.";
-  } else if (shippingAddress.length > LIMITS.shippingAddress) {
-    errors.shippingAddress = `Alamat maksimal ${LIMITS.shippingAddress} karakter.`;
-  }
-
-  if (!product) {
-    errors.product = "Produk tidak dikenali.";
-  }
-
-  if (!Number.isInteger(quantity) || quantity <= 0) {
-    errors.quantity = "Kuantitas harus bilangan bulat lebih dari 0.";
-  } else if (quantity > 50) {
-    errors.quantity = "Kuantitas maksimal 50 pcs per pengajuan.";
-  }
-
-  if (variant.length > LIMITS.variant) {
-    errors.variant = `Spesifikasi maksimal ${LIMITS.variant} karakter.`;
-  }
-
   if (notes.length > LIMITS.notes) {
     errors.notes = `Catatan maksimal ${LIMITS.notes} karakter.`;
   }
+}
 
-  if (proofImage) {
-    if (proofImage.length > MAX_PROOF_DATA_URL_LENGTH) {
-      errors.proofImage = "Ukuran bukti pembayaran terlalu besar.";
-    } else if (!isValidProofImage(proofImage)) {
-      errors.proofImage = "Format bukti pembayaran tidak didukung.";
+function validateQuantity(
+  value: unknown,
+  errors: Record<string, string>,
+): number {
+  const quantity = Number(value);
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    errors.quantity = "Kuantitas harus bilangan bulat lebih dari 0.";
+  } else if (quantity > MAX_ITEM_QUANTITY) {
+    errors.quantity = `Kuantitas maksimal ${MAX_ITEM_QUANTITY} pcs per item.`;
+  }
+  return quantity;
+}
+
+function validateVariant(
+  record: Record<string, unknown>,
+  errors: Record<string, string>,
+): { size: string; color: string } {
+  const size = readText(record.size);
+  const color = readText(record.color);
+
+  if (size.length > LIMITS.size) {
+    errors.size = `Size maksimal ${LIMITS.size} karakter.`;
+  }
+  if (color.length > LIMITS.color) {
+    errors.color = `Varian warna maksimal ${LIMITS.color} karakter.`;
+  }
+
+  return { size, color };
+}
+
+/**
+ * Validasi sisi server untuk pengajuan form publik. Satu payload = satu item;
+ * harga selalu diambil dari katalog atau batch aktif, bukan dari klien.
+ */
+export async function parsePublicPayload(
+  value: unknown,
+): Promise<ParsePublicPayloadResult> {
+  if (!value || typeof value !== "object") {
+    return fail("Data pesanan tidak valid.", {
+      customerName: "Data pesanan tidak valid.",
+    });
+  }
+
+  const record = value as Record<string, unknown>;
+  const errors: Record<string, string> = {};
+  validateCore(record, errors);
+
+  const notes = typeof record.notes === "string" ? record.notes.trim() : "";
+  const batchSlug = readText(record.batchSlug);
+  const { size, color } = validateVariant(record, errors);
+  const quantity = validateQuantity(record.quantity, errors);
+
+  if (!size && !readText(record.variant)) {
+    errors.size = "Size wajib diisi.";
+  }
+  if (!color && !readText(record.variant)) {
+    errors.color = "Varian warna wajib diisi.";
+  }
+
+  let productName = readText(record.product);
+  let unitPrice = 0;
+  let batchInfo: PublicOrderPayload["batch"];
+
+  if (batchSlug) {
+    const batch = await getBatchBySlug(batchSlug);
+    if (!batch || batch.status !== "open") {
+      errors.batchSlug = "Batch tidak tersedia. Muat ulang form dan coba lagi.";
+    } else {
+      const requested = readText(record.product);
+      const product =
+        batch.products.find((item) => item.name === requested) ??
+        batch.products.find((item) => item.id === requested);
+      if (product) {
+        productName = product.name;
+        unitPrice = product.price;
+      } else if (!productName) {
+        errors.product = "Nama produk wajib diisi.";
+      } else {
+        // Produk custom/free-text: terima apa adanya.
+        unitPrice = 0;
+      }
+      batchInfo = {
+        id: batch.id,
+        slug: batch.slug,
+        title: batch.title,
+        answers: [],
+      };
+    }
+  } else {
+    const product = findCatalogProduct(readText(record.product));
+    if (product) {
+      productName = product.name;
+      unitPrice = product.price;
+    } else if (!productName) {
+      errors.product = "Nama produk wajib diisi.";
+    } else {
+      // Produk custom/free-text: terima apa adanya.
+      unitPrice = 0;
     }
   }
 
@@ -112,23 +174,35 @@ export function parsePublicPayload(
     return fail("Periksa kembali data pesanan.", errors);
   }
 
-  // Produk sudah dipastikan ada oleh pengecekan di atas.
-  const chosen = product as NonNullable<typeof product>;
+  const resolvedSize = size || DEFAULT_SIZE;
+  const resolvedColor = color || DEFAULT_COLOR;
 
   return {
     ok: true,
     payload: {
-      customerName,
-      contact,
-      shippingAddress,
-      product: chosen.name,
-      variant,
+      customerName: readText(record.customerName),
+      contact: readText(record.contact),
+      // Alamat disatukan ke catatan; kolom lama tetap terisi agar data lama
+      // dan tampilan dashboard tidak berubah.
+      shippingAddress: notes,
+      product: productName,
+      size: resolvedSize,
+      color: resolvedColor,
+      variant:
+        size && color
+          ? orderItemVariant({
+              product: productName,
+              size,
+              color,
+              quantity: String(quantity),
+            })
+          : readText(record.variant),
       quantity,
-      unitPrice: chosen.price,
-      // DP tidak lagi diisi pelanggan; pemilik mencatatnya saat konfirmasi.
+      unitPrice,
       dp: 0,
       notes: notes || undefined,
-      proofImage: proofImage || undefined,
+      batchSlug: batchSlug || undefined,
+      batch: batchInfo,
     },
   };
 }
@@ -137,12 +211,12 @@ export type BatchSubmissionInput = {
   batchSlug: string;
   customerName: string;
   contact: string;
-  shippingAddress: string;
   productId: string;
+  size: string;
+  color: string;
   variant: string;
   quantity: number;
   notes: string;
-  proofImage: string;
   answers: BatchAnswerInput[];
 };
 
@@ -159,12 +233,17 @@ export type BatchResolution =
       errors?: Record<string, string>;
     };
 
-/** Membedakan payload form batch dari form katalog biasa. */
+/**
+ * Membedakan payload form batch dari form katalog yang memakai produk batch.
+ * Form katalog hanya mengirim `batchSlug`; form batch selalu mengirim
+ * `productId` dan array `answers`.
+ */
 export function isBatchSubmissionBody(value: unknown): boolean {
-  return Boolean(
-    value &&
-      typeof value === "object" &&
-      typeof (value as Record<string, unknown>).batchSlug === "string",
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.batchSlug === "string" &&
+    (typeof record.productId === "string" || Array.isArray(record.answers))
   );
 }
 
@@ -182,66 +261,27 @@ export function parseBatchSubmission(
   }
 
   const record = value as Record<string, unknown>;
-  const batchSlug = readText(record.batchSlug);
-  const customerName = readText(record.customerName);
-  const contact = readText(record.contact);
-  const shippingAddress = readText(record.shippingAddress);
-  const productId = readText(record.productId);
-  const variant = readText(record.variant);
-  const notes = readText(record.notes);
-  const proofImage = readText(record.proofImage);
-  const quantity = Number(record.quantity);
-
   const errors: Record<string, string> = {};
+  validateCore(record, errors);
+
+  const batchSlug = readText(record.batchSlug);
+  const productId = readText(record.productId);
+  const { size, color } = validateVariant(record, errors);
+  const quantity = validateQuantity(record.quantity, errors);
 
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(batchSlug)) {
     errors.batchSlug = "Batch tidak dikenali.";
   }
-
-  if (!customerName) {
-    errors.customerName = "Nama wajib diisi.";
-  } else if (customerName.length > LIMITS.customerName) {
-    errors.customerName = `Nama maksimal ${LIMITS.customerName} karakter.`;
-  }
-
-  if (!contact) {
-    errors.contact = "Kontak wajib diisi.";
-  } else if (contact.length > LIMITS.contact) {
-    errors.contact = `Kontak maksimal ${LIMITS.contact} karakter.`;
-  }
-
-  if (!shippingAddress) {
-    errors.shippingAddress = "Alamat pengiriman wajib diisi.";
-  } else if (shippingAddress.length > LIMITS.shippingAddress) {
-    errors.shippingAddress = `Alamat maksimal ${LIMITS.shippingAddress} karakter.`;
-  }
-
   if (!productId) {
     errors.productId = "Pilih produk dari daftar batch.";
   } else if (productId.length > 64) {
     errors.productId = "Produk tidak dikenali.";
   }
-
-  if (!Number.isInteger(quantity) || quantity <= 0) {
-    errors.quantity = "Kuantitas harus bilangan bulat lebih dari 0.";
-  } else if (quantity > 50) {
-    errors.quantity = "Kuantitas maksimal 50 pcs per pengajuan.";
+  if (!size && !readText(record.variant)) {
+    errors.size = "Size wajib diisi.";
   }
-
-  if (variant.length > LIMITS.variant) {
-    errors.variant = `Spesifikasi maksimal ${LIMITS.variant} karakter.`;
-  }
-
-  if (notes.length > LIMITS.notes) {
-    errors.notes = `Catatan maksimal ${LIMITS.notes} karakter.`;
-  }
-
-  if (proofImage) {
-    if (proofImage.length > MAX_PROOF_DATA_URL_LENGTH) {
-      errors.proofImage = "Ukuran bukti pembayaran terlalu besar.";
-    } else if (!isValidProofImage(proofImage)) {
-      errors.proofImage = "Format bukti pembayaran tidak didukung.";
-    }
+  if (!color && !readText(record.variant)) {
+    errors.color = "Varian warna wajib diisi.";
   }
 
   const rawAnswers = Array.isArray(record.answers) ? record.answers : [];
@@ -266,14 +306,14 @@ export function parseBatchSubmission(
     ok: true,
     input: {
       batchSlug,
-      customerName,
-      contact,
-      shippingAddress,
+      customerName: readText(record.customerName),
+      contact: readText(record.contact),
       productId,
-      variant,
+      size,
+      color,
+      variant: readText(record.variant),
       quantity,
-      notes,
-      proofImage,
+      notes: typeof record.notes === "string" ? record.notes.trim() : "",
       answers,
     },
   };
@@ -301,24 +341,34 @@ export function resolveBatchSubmission(
     };
   }
 
-  const product = batch.products.find((item) => item.id === input.productId);
+  const product = batch.products.find((item) => item.id === input.productId) ||
+    batch.products.find((item) => item.name === input.productId);
 
-  if (!product) {
-    return {
-      ok: false,
-      status: 422,
-      message: "Produk tidak tersedia di batch ini.",
-      errors: { productId: "Pilih produk yang tersedia di batch ini." },
-    };
+  const option = product
+    ? batchProductOptions(batch).find((item) => item.value === product.id)
+    : undefined;
+  const size = input.size || sizeOptionsFor(option)[0] || DEFAULT_SIZE;
+  const color = input.color || colorOptionsFor(option)[0] || DEFAULT_COLOR;
+  const errors: Record<string, string> = {};
+
+  const productName = product?.name ?? input.productId.trim();
+  if (!productName) {
+    errors.productId = "Nama produk wajib diisi.";
   }
+  if (!size.trim()) errors.size = "Size wajib diisi.";
+  if (!color.trim()) errors.color = "Varian warna wajib diisi.";
 
-  const { answers, errors } = validateBatchAnswers(batch, input.answers);
+  const { answers, errors: answerErrors } = validateBatchAnswers(
+    batch,
+    input.answers,
+  );
+  Object.assign(errors, answerErrors);
 
   if (Object.keys(errors).length > 0) {
     return {
       ok: false,
       status: 422,
-      message: "Lengkapi pertanyaan batch yang wajib diisi.",
+      message: "Periksa spesifikasi dan pertanyaan batch.",
       errors,
     };
   }
@@ -328,15 +378,21 @@ export function resolveBatchSubmission(
     payload: {
       customerName: input.customerName,
       contact: input.contact,
-      shippingAddress: input.shippingAddress,
-      product: product.name,
-      variant: input.variant,
+      shippingAddress: input.notes,
+      product: productName,
+      size,
+      color,
+      variant: orderItemVariant({
+        product: productName,
+        size,
+        color,
+        quantity: String(input.quantity),
+      }),
       quantity: input.quantity,
-      // Harga selalu dari definisi batch di server.
-      unitPrice: product.price,
+      // Harga dari batch bila cocok; kalau produk custom maka 0.
+      unitPrice: product?.price ?? 0,
       dp: 0,
       notes: input.notes || undefined,
-      proofImage: input.proofImage || undefined,
       batch: {
         id: batch.id,
         slug: batch.slug,

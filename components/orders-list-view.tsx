@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { exportOrdersCsv } from "@/lib/csv";
 import {
   countByStatus,
   filterOrders,
@@ -9,6 +10,7 @@ import {
   SORT_OPTIONS,
 } from "@/lib/filters";
 import { formatCurrency, formatDate, formatTime, initials } from "@/lib/format";
+import { statusLabel, tr, useLocale } from "@/lib/i18n";
 import {
   isCompletedOrder,
   orderTotal,
@@ -24,11 +26,13 @@ import {
 import {
   ChevronRightIcon,
   CloseIcon,
+  DownloadIcon,
   ExternalLinkIcon,
   PlusIcon,
   SearchIcon,
 } from "./icons";
 import { useOrders } from "./orders-provider";
+import { OrdersHubTabs } from "./orders-hub-tabs";
 import { Pagination } from "./pagination";
 import { StatusPill } from "./status-pill";
 
@@ -165,6 +169,7 @@ function OrderRow({ order }: { order: Order }) {
 }
 
 export function OrdersListView() {
+  const locale = useLocale();
   const { orders } = useOrders();
   const [statusFilter, setStatusFilter] = useState<OrderStatusFilter>("Semua");
   const [query, setQuery] = useState("");
@@ -237,19 +242,34 @@ export function OrdersListView() {
 
   return (
     <div>
+      <OrdersHubTabs />
+
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            chiessewby • Sesi Open PO
+            {tr(locale, "chiessewby • Sesi Open PO", "chiessewby • Open PO Session")}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
-            Pesanan PO
+            {tr(locale, "Pesanan PO", "PO Orders")}
           </h1>
           <p className="mt-1 max-w-xl text-sm text-zinc-500">
-            Daftar pesanan aktif pada {SESSION_LABEL} dalam satu tabel ringkas.
+            {tr(
+              locale,
+              `Daftar pesanan aktif pada ${SESSION_LABEL} dalam satu tabel ringkas.`,
+              `Active orders for ${SESSION_LABEL} in one structured table.`,
+            )}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => exportOrdersCsv(filtered, "kriyatrack-pesanan.csv")}
+            disabled={filtered.length === 0}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 text-sm font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
+          >
+            <DownloadIcon className="h-4 w-4" />
+            Export CSV
+          </button>
           <Link
             href="/form"
             target="_blank"
@@ -257,50 +277,54 @@ export function OrdersListView() {
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 text-sm font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
           >
             <ExternalLinkIcon className="h-4 w-4" />
-            Form publik
+            {tr(locale, "Form publik", "Public form")}
           </Link>
           <Link
             href="/pesanan/baru"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2"
           >
             <PlusIcon className="h-4 w-4" />
-            Tambah manual
+            {tr(locale, "Tambah manual", "Add order")}
           </Link>
         </div>
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <StatCard
-          label="PO aktif"
+          label={tr(locale, "PO aktif", "Active POs")}
           value={String(stats.active)}
-          hint="Belum siap kirim"
+          hint={tr(locale, "Belum siap kirim", "Not ready to ship")}
         />
         <StatCard
-          label="Nilai PO"
+          label={tr(locale, "Nilai PO", "PO Value")}
           value={formatCurrency(stats.totalValue)}
-          hint={`${activeOrders.length} pesanan berjalan`}
+          hint={tr(
+            locale,
+            `${activeOrders.length} pesanan berjalan`,
+            `${activeOrders.length} ongoing orders`,
+          )}
         />
         <StatCard
-          label="Sisa tagihan"
+          label={tr(locale, "Sisa tagihan", "Outstanding")}
           value={formatCurrency(stats.outstanding)}
-          hint="Total pelunasan berjalan"
+          hint={tr(locale, "Total pelunasan berjalan", "Total balance due")}
           accent
         />
         <StatCard
-          label="Siap kirim"
+          label={tr(locale, "Siap kirim", "Ready to ship")}
           value={String(stats.ready)}
-          hint="Sudah lunas"
+          hint={tr(locale, "Sudah lunas", "Fully paid")}
         />
       </div>
 
       <div className="mt-5 rounded-2xl border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-4">
         <div className="flex flex-wrap items-end gap-2.5">
           <div className="min-w-[200px] flex-1">
-            <label
+              <label
               htmlFor="order-search"
               className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400"
             >
-              Cari pesanan
+              {tr(locale, "Cari pesanan", "Search orders")}
             </label>
             <div className="relative">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -312,7 +336,11 @@ export function OrdersListView() {
                   setQuery(event.target.value);
                   setPage(0);
                 }}
-                placeholder="Nama, produk, kode PO, atau kontak..."
+                placeholder={tr(
+                  locale,
+                  "Nama, produk, kode PO, atau kontak...",
+                  "Name, product, PO code, or contact...",
+                )}
                 className="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-9 pr-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10 [&::-webkit-search-cancel-button]:hidden"
               />
               {query && (
@@ -336,7 +364,7 @@ export function OrdersListView() {
               htmlFor="status-filter"
               className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400"
             >
-              Jenis status
+              {tr(locale, "Jenis status", "Status")}
             </label>
             <select
               id="status-filter"
@@ -349,8 +377,10 @@ export function OrdersListView() {
             >
               {STATUS_FILTERS.map((item) => (
                 <option key={item} value={item}>
-                  {item === "Semua" ? "Semua status" : item} (
-                  {counts.get(item) ?? 0})
+                  {item === "Semua"
+                    ? tr(locale, "Semua status", "All statuses")
+                    : statusLabel(item, locale)}{" "}
+                  ({counts.get(item) ?? 0})
                 </option>
               ))}
             </select>

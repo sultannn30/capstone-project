@@ -7,6 +7,7 @@ import { isCompletedOrder, remainingBalance } from "@/lib/orders";
 import { ACTIVE_STATUSES, type OrderStatus } from "@/lib/types";
 import { AlertIcon, ChevronRightIcon, HistoryIcon } from "./icons";
 import { useOrders } from "./orders-provider";
+import { OrdersHubTabs } from "./orders-hub-tabs";
 import { StatusPill } from "./status-pill";
 
 export function TrackingListView() {
@@ -40,26 +41,30 @@ export function TrackingListView() {
 
   return (
     <div>
+      <OrdersHubTabs />
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            Menu Pelacakan Status
+            Menu Progres & Pelunasan
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
-            Pelacakan Status
+            Progres &amp; Pelunasan
           </h1>
           <p className="mt-1 max-w-xl text-sm text-zinc-500">
             Perbarui progres pesanan aktif secara berurutan, catat pelunasan,
             dan lihat riwayat perubahan status lengkap dengan waktunya.
           </p>
         </div>
-        <Link
-          href="/riwayat"
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
-        >
-          <HistoryIcon className="h-3.5 w-3.5" />
-          Riwayat selesai ({completedCount})
-        </Link>
+        <div className="flex shrink-0 items-center gap-2 self-start">
+          <Link
+            href="/riwayat"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+          >
+            <HistoryIcon className="h-3.5 w-3.5" />
+            Riwayat selesai ({completedCount})
+          </Link>
+        </div>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">

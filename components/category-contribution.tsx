@@ -1,0 +1,68 @@
+"use client";
+
+import {
+  computeCategoryShares,
+  computeOrderTypeBreakdown,
+  type CategoryShare,
+} from "@/lib/ai";
+import type { Order } from "@/lib/types";
+
+type CategoryContributionProps = {
+  orders: Order[];
+  mode: "share" | "type";
+};
+
+function ShareRow({ name, share }: { name: string; share: number }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="truncate text-[11px] font-medium text-zinc-800">{name}</p>
+        <p className="shrink-0 text-[10px] text-zinc-500">
+          {Math.round(share * 100)}%
+        </p>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white">
+        <div
+          className="h-full rounded-full bg-forest"
+          style={{ width: `${Math.max(0, Math.min(100, share * 100))}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function CategoryContribution({ orders, mode }: CategoryContributionProps) {
+  if (mode === "share") {
+    const { items } = computeCategoryShares(orders, "revenue");
+    return (
+      <div className="space-y-2.5">
+        {items.map((item: CategoryShare) => (
+          <ShareRow key={item.name} name={item.name} share={item.share} />
+        ))}
+        {items.length === 0 ? (
+          <p className="text-[11px] text-zinc-400">Belum ada data kategori.</p>
+        ) : null}
+      </div>
+    );
+  }
+
+  const breakdown = computeOrderTypeBreakdown(orders);
+  const total = breakdown.total;
+  return (
+    <div className="space-y-2.5">
+      <ShareRow
+        name="Pesanan reguler"
+        share={total > 0 ? breakdown.regular / total : 0}
+      />
+      <ShareRow
+        name="Pesanan custom"
+        share={total > 0 ? breakdown.custom / total : 0}
+      />
+      <p className="text-[10px] text-zinc-400">
+        {total > 0
+          ? `Total ${total.toLocaleString("id-ID")} per sesi.`
+          : "Belum ada data."}
+      </p>
+    </div>
+  );
+}

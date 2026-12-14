@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { exportOrdersCsv } from "@/lib/csv";
 import { filterCompletedOrders } from "@/lib/filters";
 import {
   formatCurrency,
@@ -10,16 +11,19 @@ import {
   formatTime,
   initials,
 } from "@/lib/format";
+import { tr, useLocale } from "@/lib/i18n";
 import { completedAt, orderTotal } from "@/lib/orders";
 import type { Order } from "@/lib/types";
 import {
   ArrowLeftIcon,
   ChevronRightIcon,
   CloseIcon,
+  DownloadIcon,
   HistoryIcon,
   SearchIcon,
 } from "./icons";
 import { useOrders } from "./orders-provider";
+import { OrdersHubTabs } from "./orders-hub-tabs";
 import { Pagination } from "./pagination";
 import { StatusPill } from "./status-pill";
 
@@ -127,6 +131,7 @@ function HistoryRow({ order }: { order: Order }) {
 }
 
 export function HistoryListView() {
+  const locale = useLocale();
   const { orders } = useOrders();
   const [query, setQuery] = useState("");
   const [from, setFrom] = useState("");
@@ -190,48 +195,66 @@ export function HistoryListView() {
 
   return (
     <div>
+      <OrdersHubTabs />
+
       <Link
         href="/pesanan"
         className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 transition hover:text-forest"
       >
         <ArrowLeftIcon className="h-3.5 w-3.5" />
-        Kembali ke Pesanan PO
+        {tr(locale, "Kembali ke Pesanan PO", "Back to PO Orders")}
       </Link>
 
-      <div className="mt-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-          Menu Riwayat
-        </p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
-          Riwayat Pesanan
-        </h1>
-        <p className="mt-1 max-w-xl text-sm text-zinc-500">
-          Arsip pesanan yang sudah selesai dan diserahkan ke pelanggan,
-          terpisah dari daftar pesanan aktif.
-        </p>
+      <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
+            {tr(locale, "Menu Riwayat", "History")}
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
+            {tr(locale, "Riwayat Pesanan", "Order History")}
+          </h1>
+          <p className="mt-1 max-w-xl text-sm text-zinc-500">
+            {tr(
+              locale,
+              "Arsip pesanan yang sudah selesai dan diserahkan ke pelanggan, terpisah dari daftar pesanan aktif.",
+              "Archive of completed orders delivered to customers, separate from active orders.",
+            )}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => exportOrdersCsv(filtered, "kriyatrack-riwayat.csv")}
+            disabled={filtered.length === 0}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 text-sm font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <DownloadIcon className="h-4 w-4" />
+            Export CSV
+          </button>
+        </div>
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <SummaryCard
-          label="Pesanan selesai"
+          label={tr(locale, "Pesanan selesai", "Completed orders")}
           value={String(stats.count)}
-          hint="Sudah diarsipkan"
+          hint={tr(locale, "Sudah diarsipkan", "Archived")}
           accent
         />
         <SummaryCard
-          label="Omzet selesai"
+          label={tr(locale, "Omzet selesai", "Completed revenue")}
           value={formatCurrency(stats.revenue)}
-          hint="Total nilai pesanan selesai"
+          hint={tr(locale, "Total nilai pesanan selesai", "Total value of completed orders")}
         />
         <SummaryCard
-          label="Rata-rata nilai"
+          label={tr(locale, "Rata-rata nilai", "Average value")}
           value={formatCurrency(stats.average)}
-          hint="Per pesanan selesai"
+          hint={tr(locale, "Per pesanan selesai", "Per completed order")}
         />
         <SummaryCard
-          label="Terakhir selesai"
+          label={tr(locale, "Terakhir selesai", "Latest completed")}
           value={stats.latest}
-          hint="Pesanan terbaru di riwayat"
+          hint={tr(locale, "Pesanan terbaru di riwayat", "Most recent in history")}
         />
       </div>
 

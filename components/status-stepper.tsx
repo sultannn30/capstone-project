@@ -1,8 +1,12 @@
+"use client";
+
+import { statusLabel, useLocale } from "@/lib/i18n";
 import { statusIndex } from "@/lib/orders";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/types";
 import { CheckIcon } from "./icons";
 
 export function StatusStepper({ status }: { status: OrderStatus }) {
+  const locale = useLocale();
   const current = statusIndex(status);
 
   return (
@@ -42,7 +46,7 @@ export function StatusStepper({ status }: { status: OrderStatus }) {
                     : "text-zinc-400"
               }`}
             >
-              {step}
+              {statusLabel(step, locale)}
             </span>
           </li>
         );

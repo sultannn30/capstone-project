@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -11,18 +11,16 @@ type BatchListResponse =
   | { ok: false; message: string };
 
 /**
- * Satu halaman publik untuk seluruh form: katalog umum maupun batch custom.
- * Pelanggan memilih salah satu form lewat tombol; tautan dengan ?batch=<slug>
- * juga diterima agar tautan batch tetap bisa dikirim.
+ * Halaman publik form pesanan.
+ * - Jika tautan menyertakan ?batch=<slug|id>, tampilkan batch itu.
+ * - Jika tidak, tampilkan satu batch yang statusnya sedang aktif (open).
+ * - Tanpa daftar pilihan batch di layar pembeli.
  */
 export function UnifiedPublicForm() {
   const searchParams = useSearchParams();
   const requestedSlug = searchParams.get("batch");
   const [batches, setBatches] = useState<OrderBatch[]>([]);
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(
-    requestedSlug || null,
-  );
-  const [loadingBatches, setLoadingBatches] = useState(Boolean(requestedSlug));
+  const [loadingBatches, setLoadingBatches] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -39,7 +37,7 @@ export function UnifiedPublicForm() {
         }
       })
       .catch(() => {
-        // Daftar batch gagal dimuat: form katalog tetap bisa dipakai.
+        // Daftar batch gagal dimuat: form umum tetap bisa dipakai.
       })
       .finally(() => {
         if (active) setLoadingBatches(false);
@@ -50,14 +48,18 @@ export function UnifiedPublicForm() {
     };
   }, []);
 
-  const openBatches = batches.filter((item) => item.status === "open");
-  const batch =
-    batches.find(
-      (item) => item.slug === selectedSlug && item.status !== "draft",
-    ) ?? null;
-  const activeSlug = batch ? batch.slug : null;
+  const requestedBatch = requestedSlug
+    ? batches.find(
+        (item) =>
+          (item.slug === requestedSlug || item.id === requestedSlug) &&
+          item.status !== "draft",
+      ) ?? null
+    : null;
 
-  if (loadingBatches && requestedSlug) {
+  const activeBatch =
+    requestedBatch ?? batches.find((item) => item.status === "open") ?? null;
+
+  if (loadingBatches) {
     return (
       <div className="min-h-screen bg-[#F7F5EF]">
         <div className="h-16 bg-forest" />
@@ -69,43 +71,9 @@ export function UnifiedPublicForm() {
     );
   }
 
-  const switcher =
-    openBatches.length > 0 ? (
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-          Pilih form:
-        </span>
-        <button
-          type="button"
-          onClick={() => setSelectedSlug(null)}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
-            activeSlug === null
-              ? "bg-forest text-white shadow-sm"
-              : "border border-zinc-200 bg-white text-zinc-600 hover:border-forest/30 hover:text-forest"
-          }`}
-        >
-          Form katalog (Umum)
-        </button>
-        {openBatches.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setSelectedSlug(item.slug)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
-              activeSlug === item.slug
-                ? "bg-forest text-white shadow-sm"
-                : "border border-zinc-200 bg-white text-zinc-600 hover:border-forest/30 hover:text-forest"
-            }`}
-          >
-            {item.title}
-          </button>
-        ))}
-      </div>
-    ) : undefined;
+  if (activeBatch) {
+    return <BatchOrderForm batch={activeBatch} />;
+  }
 
-  return batch ? (
-    <BatchOrderForm batch={batch} formSwitcher={switcher} />
-  ) : (
-    <PublicOrderForm formSwitcher={switcher} />
-  );
+  return <PublicOrderForm activeBatch={null} />;
 }

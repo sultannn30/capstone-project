@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { slugify, type BatchDraft } from "../batch";
+import { normalizeVariantOptions } from "../order-items";
 import type { OrderBatch } from "../types";
 
 /**
@@ -44,6 +45,24 @@ function isBatch(value: unknown): value is OrderBatch {
  * dashboard dan form publik tidak gagal saat membaca data tersebut.
  */
 function normalizeBatch(batch: OrderBatch): OrderBatch {
+  const legacySizeField = batch.fields.find((field) =>
+    /^(ukuran|size)$/i.test(field.label.trim()),
+  );
+  const legacyColorField = batch.fields.find((field) =>
+    /warna/i.test(field.label),
+  );
+  const legacySizes = normalizeVariantOptions(legacySizeField?.options);
+  const legacyColors = normalizeVariantOptions(
+    legacyColorField && legacyColorField.options.length > 0
+      ? legacyColorField.options
+      : legacyColorField?.placeholder?.split("/"),
+  );
+  const migratedFieldIds = new Set(
+    [legacySizeField?.id, legacyColorField?.id].filter(
+      (id): id is string => typeof id === "string",
+    ),
+  );
+
   return {
     ...batch,
     description: typeof batch.description === "string" ? batch.description : "",
@@ -52,14 +71,22 @@ function normalizeBatch(batch: OrderBatch): OrderBatch {
       ...product,
       description:
         typeof product.description === "string" ? product.description : undefined,
+      sizes: normalizeVariantOptions(product.sizes).length
+        ? normalizeVariantOptions(product.sizes)
+        : legacySizes,
+      colors: normalizeVariantOptions(product.colors).length
+        ? normalizeVariantOptions(product.colors)
+        : legacyColors,
     })),
-    fields: batch.fields.map((field) => ({
-      ...field,
-      required: field.required === true,
-      placeholder:
-        typeof field.placeholder === "string" ? field.placeholder : undefined,
-      options: Array.isArray(field.options) ? field.options : [],
-    })),
+    fields: batch.fields
+      .filter((field) => !migratedFieldIds.has(field.id))
+      .map((field) => ({
+        ...field,
+        required: field.required === true,
+        placeholder:
+          typeof field.placeholder === "string" ? field.placeholder : undefined,
+        options: Array.isArray(field.options) ? field.options : [],
+      })),
   };
 }
 
@@ -72,7 +99,7 @@ function seedBatch(): OrderBatch {
     slug: "open-po-desember-2026",
     title: "Open PO Desember 2026",
     description:
-      "Batch contoh untuk mencoba form custom. Ubah produk, pertanyaan, dan tenggat lewat menu Batch & Form.",
+      "Batch contoh untuk mencoba form custom. Ubah produk, pertanyaan, dan tenggat lewat menu Form & Batch.",
     deadline: "2026-12-31",
     status: "open",
     products: [
@@ -81,36 +108,27 @@ function seedBatch(): OrderBatch {
         name: "Blouse Linen Sage",
         price: 385_000,
         description: "Linen premium dengan potongan longgar.",
+        sizes: ["S", "M", "L", "XL"],
+        colors: ["Sage", "Butter", "Ivory"],
       },
       {
         id: "product-kemeja-butter",
         name: "Kemeja Cropped Butter",
         price: 245_000,
         description: "Katun lembut untuk gaya kasual maupun kerja.",
+        sizes: ["S", "M", "L", "XL"],
+        colors: ["Butter", "Sage", "White"],
       },
       {
         id: "product-tote-sulam",
         name: "Tote Bag Kanvas Sulam",
         price: 285_000,
         description: "Kanvas tebal dengan sulaman nama atau motif.",
+        sizes: ["All Size"],
+        colors: ["Natural", "Hitam"],
       },
     ],
     fields: [
-      {
-        id: "field-ukuran",
-        label: "Ukuran",
-        type: "select",
-        required: true,
-        options: ["S", "M", "L", "XL"],
-      },
-      {
-        id: "field-warna",
-        label: "Warna pilihan",
-        type: "text",
-        required: true,
-        placeholder: "Contoh: Sage / Butter",
-        options: [],
-      },
       {
         id: "field-bordir",
         label: "Nama bordir (opsional)",

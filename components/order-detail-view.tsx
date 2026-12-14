@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatCurrency, formatDateTime, initials } from "@/lib/format";
+import { tr, useLocale } from "@/lib/i18n";
 import {
   isFullyPaid,
   nextStatus,
@@ -17,6 +19,8 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CloseIcon,
+  PrinterIcon,
+  TrashIcon,
   WalletIcon,
 } from "./icons";
 import { useOrders } from "./orders-provider";
@@ -37,7 +41,9 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 export function OrderDetailView({ orderId }: { orderId: string }) {
-  const { orders, advanceStatus, markPaid, recordDp } = useOrders();
+  const locale = useLocale();
+  const { orders, advanceStatus, markPaid, recordDp, deleteOrder } = useOrders();
+  const router = useRouter();
   const [message, setMessage] = useState<ActionMessage | null>(null);
   // null = ikut nilai tersimpan; string = hasil ketikan pengguna.
   const [dpInput, setDpInput] = useState<string | null>(null);
@@ -91,8 +97,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   const completed = order.status === "Selesai";
   const backHref = completed ? "/riwayat" : "/pelacakan";
   const backLabel = completed
-    ? "Kembali ke Riwayat Pesanan"
-    : "Kembali ke Pelacakan Status";
+    ? tr(locale, "Kembali ke Riwayat Pesanan", "Back to Order History")
+    : tr(locale, "Kembali ke Pelacakan Status", "Back to Order Tracking");
   const history = [...order.history].reverse();
   const needsDpVerification =
     !completed && order.dp === 0 && Boolean(order.proofImage);
@@ -141,7 +147,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
     <div>
       <Link
         href={backHref}
-        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 transition hover:text-forest"
+        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 transition hover:text-forest print:hidden"
       >
         <ArrowLeftIcon className="h-3.5 w-3.5" />
         {backLabel}
@@ -166,11 +172,31 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:pt-1">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest print:hidden"
+          >
+            <PrinterIcon className="h-3.5 w-3.5" />
+            {tr(locale, "Cetak nota", "Print receipt")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirm(tr(locale, "Hapus pesanan ini? Tindakan ini tidak bisa dibatalkan.", "Delete this order? This cannot be undone."))) return;
+              const ok = deleteOrder(order.id);
+              if (ok) router.push("/pesanan");
+            }}
+            className="no-print inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 text-[11px] font-semibold text-red-600 transition hover:bg-red-50"
+          >
+            <TrashIcon className="h-3.5 w-3.5" />
+            {tr(locale, "Hapus", "Delete")}
+          </button>
           <StatusPill status={order.status} />
           {needsDpVerification && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
               <AlertIcon className="h-3 w-3" />
-              Perlu verifikasi DP
+              {tr(locale, "Perlu verifikasi DP", "DP verification needed")}
             </span>
           )}
         </div>

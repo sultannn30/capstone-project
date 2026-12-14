@@ -10,6 +10,7 @@ import {
 } from "react";
 import { BATCH_STATUS_LABELS, slugify } from "@/lib/batch";
 import { formatShortDate } from "@/lib/format";
+import { normalizeVariantOptions } from "@/lib/order-items";
 import {
   BATCH_FIELD_TYPES,
   BATCH_STATUSES,
@@ -41,8 +42,9 @@ type Flash = { type: "success" | "error"; message: string };
 type ProductRow = {
   id: string;
   name: string;
-  price: string;
   description: string;
+  sizes: string;
+  colors: string;
 };
 
 type FieldRow = {
@@ -88,12 +90,18 @@ function makeId(prefix: string): string {
   return `${prefix}-${suffix}`;
 }
 
+/** Menerima opsi yang ditulis satu per baris maupun dipisah koma. */
+function parseVariantText(value: string): string[] {
+  return normalizeVariantOptions(value.split(/[\n,]/));
+}
+
 function newProductRow(): ProductRow {
   return {
     id: makeId("product"),
     name: "",
-    price: "",
     description: "",
+    sizes: "",
+    colors: "",
   };
 }
 
@@ -134,8 +142,9 @@ function formFromBatch(batch: OrderBatch): BatchFormState {
     products: batch.products.map((product) => ({
       id: product.id,
       name: product.name,
-      price: String(product.price),
       description: product.description ?? "",
+      sizes: (product.sizes ?? []).join("\n"),
+      colors: (product.colors ?? []).join("\n"),
     })),
     fields: batch.fields.map((field) => ({
       id: field.id,
@@ -361,8 +370,10 @@ export function BatchManager() {
       products: editor.products.map((row) => ({
         id: row.id,
         name: row.name,
-        price: Number(row.price),
+        price: 0,
         description: row.description,
+        sizes: parseVariantText(row.sizes),
+        colors: parseVariantText(row.colors),
       })),
       fields: editor.fields.map((row) => ({
         id: row.id,
@@ -524,14 +535,15 @@ export function BatchManager() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            Form builder
+            chiessewby • Periode Open PO
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
-            Batch &amp; Form Custom
+            Form &amp; Batch
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-zinc-500">
-            Tiap batch punya produk, harga, pertanyaan, dan tenggatnya sendiri.
-            Bagikan tautan form yang berbeda tanpa mengubah form batch lain.
+            Atur periode pembukaan dan penutupan tiap batch, produk,
+            pertanyaan custom, serta tautan form publik yang dibagikan ke
+            pelanggan.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
@@ -905,7 +917,7 @@ export function BatchManager() {
                       Produk batch
                     </h3>
                     <p className="text-[10px] text-zinc-400">
-                      Harga di sini yang dipakai server, bukan input pelanggan.
+                      Nama produk, size, dan warna di sini dipakai sebagai opsi form.
                     </p>
                   </div>
                   <button
@@ -959,28 +971,7 @@ export function BatchManager() {
                             message={editorErrors[`product.${index}.name`]}
                           />
                         </label>
-                        <label className="block">
-                          <FieldLabel>Harga (Rp) *</FieldLabel>
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            min={1000}
-                            step={500}
-                            value={row.price}
-                            onChange={(event) =>
-                              updateProductRow(row.id, {
-                                price: event.target.value,
-                              })
-                            }
-                            placeholder="385000"
-                            className={fieldClass(
-                              editorErrors[`product.${index}.price`],
-                            )}
-                          />
-                          <ErrorText
-                            message={editorErrors[`product.${index}.price`]}
-                          />
-                        </label>
+
                       </div>
 
                       <label className="mt-2 block">
@@ -1002,6 +993,47 @@ export function BatchManager() {
                           message={editorErrors[`product.${index}.description`]}
                         />
                       </label>
+
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <label className="block">
+                          <FieldLabel>
+                            Opsi Size (baris atau koma)
+                          </FieldLabel>
+                          <textarea
+                            rows={2}
+                            value={row.sizes}
+                            onChange={(event) =>
+                              updateProductRow(row.id, {
+                                sizes: event.target.value,
+                              })
+                            }
+                            placeholder="S, M, L, XL — atau All Size"
+                            className="min-h-[54px] w-full resize-y rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:outline-none focus:ring-2 focus:ring-forest/10"
+                          />
+                          <ErrorText
+                            message={editorErrors[`product.${index}.sizes`]}
+                          />
+                        </label>
+                        <label className="block">
+                          <FieldLabel>
+                            Opsi Varian Warna (baris atau koma)
+                          </FieldLabel>
+                          <textarea
+                            rows={2}
+                            value={row.colors}
+                            onChange={(event) =>
+                              updateProductRow(row.id, {
+                                colors: event.target.value,
+                              })
+                            }
+                            placeholder="Sage, Butter, Ivory"
+                            className="min-h-[54px] w-full resize-y rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:outline-none focus:ring-2 focus:ring-forest/10"
+                          />
+                          <ErrorText
+                            message={editorErrors[`product.${index}.colors`]}
+                          />
+                        </label>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1014,8 +1046,8 @@ export function BatchManager() {
                       Pertanyaan custom
                     </h3>
                     <p className="text-[10px] text-zinc-400">
-                      Tambahkan pertanyaan khusus batch ini, mis. ukuran atau
-                      nama bordir.
+                      Tambahkan pertanyaan khusus di luar empat field item,
+                      mis. nama bordir atau tenggat.
                     </p>
                   </div>
                   <button

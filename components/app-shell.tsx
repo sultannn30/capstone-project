@@ -11,7 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import { buildOrderAlerts } from "@/lib/alerts";
-import { isCompletedOrder, SESSION_LABEL } from "@/lib/orders";
+import { setLocale, tr, useLocale, type Locale } from "@/lib/i18n";
+import { isCompletedOrder } from "@/lib/orders";
 import { OWNER_PROFILE } from "@/lib/owner";
 import { endSession } from "@/lib/session";
 import {
@@ -23,19 +24,16 @@ import {
 import {
   AlertIcon,
   BellIcon,
-  ChartIcon,
   CheckIcon,
   ClipboardListIcon,
   CloseIcon,
-  HistoryIcon,
   HomeIcon,
   LogoutIcon,
   MailIcon,
   MenuIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
-  PlusIcon,
-  RouteIcon,
+  SettingsIcon,
   SparklesIcon,
 } from "./icons";
 import { useOrders } from "./orders-provider";
@@ -45,7 +43,9 @@ type NavBadge = "orders" | "alerts";
 type NavItem = {
   href: string;
   label: string;
+  labelEn: string;
   hint: string;
+  hintEn: string;
   icon: (props: { className?: string }) => ReactNode;
   isActive: (pathname: string) => boolean;
   badge?: NavBadge;
@@ -55,65 +55,49 @@ const NAV_ITEMS: NavItem[] = [
   {
     href: "/dashboard",
     label: "Dashboard",
-    hint: "Ringkasan sesi",
+    labelEn: "Dashboard",
+    hint: "Ringkasan & proyeksi",
+    hintEn: "Overview & forecast",
     icon: HomeIcon,
     isActive: (pathname) => pathname === "/dashboard",
   },
   {
     href: "/pesanan",
     label: "Pesanan PO",
-    hint: "Tabel & filter",
+    labelEn: "PO Orders",
+    hint: "Input, progres & riwayat",
+    hintEn: "Create, track & history",
     icon: ClipboardListIcon,
-    isActive: (pathname) => pathname === "/pesanan",
+    isActive: (pathname) =>
+      pathname.startsWith("/pesanan") ||
+      pathname.startsWith("/pelacakan") ||
+      pathname.startsWith("/riwayat"),
     badge: "orders",
   },
   {
-    href: "/pesanan/baru",
-    label: "Input Pesanan",
-    hint: "Buat PO baru",
-    icon: PlusIcon,
-    isActive: (pathname) => pathname === "/pesanan/baru",
-  },
-  {
     href: "/batch",
-    label: "Batch & Form",
-    hint: "Form publik & custom",
+    label: "Form & Batch",
+    labelEn: "Forms & Batches",
+    hint: "Periode & form publik",
+    hintEn: "Period & public forms",
     icon: SparklesIcon,
-    isActive: (pathname) => pathname.startsWith("/batch"),
+    isActive: (pathname) =>
+      pathname.startsWith("/batch") || pathname === "/form",
   },
   {
-    href: "/pelacakan",
-    label: "Pelacakan Status",
-    hint: "Progres & pelunasan",
-    icon: RouteIcon,
-    isActive: (pathname) => pathname.startsWith("/pelacakan"),
-  },
-  {
-    href: "/riwayat",
-    label: "Riwayat Pesanan",
-    hint: "Pesanan selesai",
-    icon: HistoryIcon,
-    isActive: (pathname) => pathname.startsWith("/riwayat"),
-  },
-  {
-    href: "/alert",
-    label: "Alert",
-    hint: "Perlu perhatian",
-    icon: BellIcon,
-    isActive: (pathname) => pathname.startsWith("/alert"),
-    badge: "alerts",
-  },
-  {
-    href: "/prediksi",
-    label: "Prediksi Omzet",
-    hint: "Proyeksi pendapatan",
-    icon: ChartIcon,
-    isActive: (pathname) => pathname.startsWith("/prediksi"),
+    href: "/pengaturan",
+    label: "Pengaturan",
+    labelEn: "Settings",
+    hint: "Profil & sistem",
+    hintEn: "Profile & system",
+    icon: SettingsIcon,
+    isActive: (pathname) => pathname.startsWith("/pengaturan"),
   },
 ];
 
 type SidebarContentProps = {
   pathname: string;
+  locale: Locale;
   activeOrdersCount: number;
   alertsCount: number;
   collapsed: boolean;
@@ -124,6 +108,7 @@ type SidebarContentProps = {
 
 function SidebarContent({
   pathname,
+  locale,
   activeOrdersCount,
   alertsCount,
   collapsed,
@@ -217,6 +202,8 @@ function SidebarContent({
             const active = item.isActive(pathname);
             const Icon = item.icon;
             const badge = badgeValue(item.badge);
+            const label = locale === "en" ? item.labelEn : item.label;
+            const hint = locale === "en" ? item.hintEn : item.hint;
 
             return (
               <li key={item.href}>
@@ -224,8 +211,8 @@ function SidebarContent({
                   href={item.href}
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
-                  aria-label={collapsed ? item.label : undefined}
-                  title={collapsed ? item.label : undefined}
+                  aria-label={collapsed ? label : undefined}
+                  title={collapsed ? label : undefined}
                   className={`group relative flex items-center rounded-xl text-sm transition ${
                     collapsed ? "justify-center px-2 py-3" : "gap-3 px-3 py-2.5"
                   } ${
@@ -263,14 +250,14 @@ function SidebarContent({
                     }`}
                   >
                     <span className="block whitespace-nowrap leading-tight">
-                      {item.label}
+                      {label}
                     </span>
                     <span
                       className={`block whitespace-nowrap text-[10px] leading-tight ${
                         active ? "text-white/55" : "text-white/35"
                       }`}
                     >
-                      {item.hint}
+                      {hint}
                     </span>
                   </span>
 
@@ -293,20 +280,6 @@ function SidebarContent({
       </nav>
 
       <div className="mt-auto">
-        {!collapsed && (
-          <div className="mx-3 mb-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">
-              Workspace
-            </p>
-            <p className="mt-0.5 text-[11px] font-semibold text-white/80">
-              {OWNER_PROFILE.business}
-            </p>
-            <p className="mt-0.5 text-[9px] leading-tight text-white/40">
-              {SESSION_LABEL}
-            </p>
-          </div>
-        )}
-
         <div
           className={`border-t border-white/10 py-3.5 ${
             collapsed ? "px-2" : "px-4"
@@ -327,7 +300,7 @@ function SidebarContent({
             {!collapsed && (
               <div className="min-w-0 flex-1">
                 <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-white/40">
-                  Akun Pemilik (Gmail)
+                  {tr(locale, "Akun Pemilik (Gmail)", "Owner Account (Gmail)")}
                 </p>
                 <p className="truncate text-[11px] font-semibold text-white">
                   {OWNER_PROFILE.name}
@@ -338,17 +311,26 @@ function SidebarContent({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={onLogout}
-              title="Keluar"
-              aria-label="Keluar dari akun"
-              className={`flex h-8 w-8 items-center justify-center rounded-lg text-white/50 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60 ${
-                collapsed ? "" : "ml-auto"
-              }`}
-            >
-              <LogoutIcon className="h-4 w-4" />
-            </button>
+            <div className={`flex items-center gap-1 ${collapsed ? "flex-col" : "ml-auto"}`}>
+              <button
+                type="button"
+                onClick={() => setLocale(locale === "id" ? "en" : "id")}
+                title={tr(locale, "Ganti ke English", "Switch to Indonesian")}
+                aria-label={tr(locale, "Ganti bahasa", "Switch language")}
+                className="flex h-7 items-center justify-center rounded-lg border border-white/15 bg-white/5 px-2 text-[10px] font-bold text-cream transition hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60"
+              >
+                {locale.toUpperCase()}
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                title={tr(locale, "Keluar", "Sign out")}
+                aria-label={tr(locale, "Keluar dari akun", "Sign out")}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-white/50 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60"
+              >
+                <LogoutIcon className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -359,6 +341,7 @@ function SidebarContent({
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const locale = useLocale();
   const {
     orders,
     importNotice,
@@ -379,6 +362,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   const alertsCount = useMemo(() => buildOrderAlerts(orders).length, [orders]);
+
+  const activeNav = NAV_ITEMS.find((item) => item.isActive(pathname));
+  const headerTitle = activeNav
+    ? locale === "en"
+      ? activeNav.labelEn
+      : activeNav.label
+    : "Dashboard";
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -405,12 +395,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[#F7F5EF] lg:flex">
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-hidden bg-forest text-white transition-[width] duration-300 ease-in-out lg:flex ${
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-hidden bg-forest text-white transition-[width] duration-300 ease-in-out print:hidden lg:flex ${
           collapsed ? "w-[76px]" : "w-[264px]"
         }`}
       >
         <SidebarContent
           pathname={pathname}
+          locale={locale}
           activeOrdersCount={activeOrdersCount}
           alertsCount={alertsCount}
           collapsed={collapsed}
@@ -421,7 +412,33 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-forest px-4 py-3 text-white lg:hidden">
+        <header className="sticky top-0 z-30 hidden h-12 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/95 px-6 backdrop-blur print:hidden lg:flex xl:px-8">
+          <div className="flex min-w-0 items-center gap-2 text-[11px]">
+            <span className="font-semibold text-forest">chiessewby</span>
+            <span className="text-zinc-300">/</span>
+            <span className="truncate text-zinc-500">{headerTitle}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <span className="rounded-full bg-cream px-2.5 py-1 text-[10px] font-medium text-forest/70">
+              {activeOrdersCount} PO aktif
+            </span>
+            <Link
+              href="/alert"
+              aria-label={`Buka Notifikasi${alertsCount > 0 ? ` (${alertsCount})` : ""}`}
+              title={tr(locale, "Notifikasi", "Notifications")}
+              className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-forest transition hover:border-forest/30 hover:bg-cream/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/20"
+            >
+              <BellIcon className="h-4 w-4" />
+              {alertsCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-terracotta px-1 text-[9px] font-bold text-white ring-2 ring-white">
+                  {alertsCount > 9 ? "9+" : alertsCount}
+                </span>
+              )}
+            </Link>
+          </div>
+        </header>
+
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-forest px-4 py-3 text-white print:hidden lg:hidden">
           <Link href="/dashboard" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cream">
               <Image
@@ -435,12 +452,20 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="text-sm font-bold tracking-tight">KriyaTrack</span>
           </Link>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLocale(locale === "id" ? "en" : "id")}
+              aria-label={tr(locale, "Ganti bahasa", "Switch language")}
+              className="flex h-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 px-2 text-[10px] font-bold text-cream transition hover:bg-white/20"
+            >
+              {locale.toUpperCase()}
+            </button>
             <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white/70">
               {activeOrdersCount} PO aktif
             </span>
             <Link
               href="/alert"
-              aria-label={`Buka alert${alertsCount > 0 ? ` (${alertsCount})` : ""}`}
+              aria-label={`Buka Notifikasi${alertsCount > 0 ? ` (${alertsCount})` : ""}`}
               className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/15"
             >
               <BellIcon className="h-5 w-5" />
@@ -540,6 +565,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
             <SidebarContent
               pathname={pathname}
+              locale={locale}
               activeOrdersCount={activeOrdersCount}
               alertsCount={alertsCount}
               collapsed={false}

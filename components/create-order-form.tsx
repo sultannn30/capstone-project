@@ -1,46 +1,60 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
-import { CATALOG_PRODUCTS, findCatalogProduct } from "@/lib/catalog";
-import { formatCurrency } from "@/lib/format";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  activeProductOptions,
+  createOrderItem,
+  findProductOption,
+  MAX_ORDER_ITEMS,
+  orderItemVariant,
+  validateOrderItem,
+  type OrderItemField,
+  type ProductOption,
+} from "@/lib/order-items";
 import type {
   CreateOrderInput,
+  OrderBatch,
   OrderFormErrors,
   OrderFormField,
   OrderFormValues,
 } from "@/lib/types";
 import { ArrowLeftIcon, CheckIcon, ExternalLinkIcon, WalletIcon } from "./icons";
+import {
+  AddItemButton,
+  FieldError,
+  focusField,
+  inputClass,
+  itemErrorFieldId,
+  Label,
+  OrderItemCard,
+  SectionTitle,
+} from "./order-fields";
+import { OrdersHubTabs } from "./orders-hub-tabs";
 import { useOrders } from "./orders-provider";
+
+type BatchListResponse =
+  | { ok: true; batches: OrderBatch[] }
+  | { ok: false; message: string };
 
 const INITIAL_FORM: OrderFormValues = {
   customerName: "",
   contact: "",
-  product: "",
-  variant: "",
-  quantity: "1",
-  unitPrice: "",
-  dp: "",
-  shippingAddress: "",
   notes: "",
+  items: [createOrderItem()],
 };
-
-const PRODUCT_OPTIONS = CATALOG_PRODUCTS.map((product) => product.name);
 
 const FIELD_IDS: Record<OrderFormField, string> = {
   customerName: "customer-name",
   contact: "contact",
-  product: "product",
-  variant: "variant",
-  quantity: "quantity",
-  unitPrice: "unit-price",
-  dp: "dp",
-  shippingAddress: "shipping-address",
   notes: "notes",
 };
 
-function validate(values: OrderFormValues): OrderFormErrors {
+function validate(
+  values: OrderFormValues,
+  options: ProductOption[],
+): OrderFormErrors {
   const errors: OrderFormErrors = {};
 
   if (!values.customerName.trim()) {
@@ -49,90 +63,20 @@ function validate(values: OrderFormValues): OrderFormErrors {
   if (!values.contact.trim()) {
     errors.contact = "Kontak pelanggan wajib diisi.";
   }
-  if (!values.product.trim()) {
-    errors.product = "Nama produk wajib diisi.";
-  }
-  if (!values.shippingAddress.trim()) {
-    errors.shippingAddress = "Alamat pengiriman wajib diisi.";
+  if (values.notes.length > 500) {
+    errors.notes = "Catatan maksimal 500 karakter.";
   }
 
-  const quantity = Number(values.quantity);
-  if (
-    !values.quantity.trim() ||
-    !Number.isFinite(quantity) ||
-    quantity <= 0
-  ) {
-    errors.quantity = "Kuantitas harus lebih dari 0.";
-  } else if (!Number.isInteger(quantity)) {
-    errors.quantity = "Kuantitas harus berupa bilangan bulat.";
-  }
-
-  const unitPrice = Number(values.unitPrice);
-  if (!values.unitPrice.trim() || !Number.isFinite(unitPrice) || unitPrice <= 0) {
-    errors.unitPrice = "Harga satuan harus lebih dari 0.";
-  }
-
-  const dp = Number(values.dp);
-  const total = quantity * unitPrice;
-
-  if (!values.dp.trim() || !Number.isFinite(dp) || dp < 0) {
-    errors.dp = "Nominal DP wajib diisi dan tidak boleh negatif.";
-  } else if (quantity > 0 && unitPrice > 0 && dp > total) {
-    errors.dp = `DP tidak boleh melebihi total harga ${formatCurrency(total)}.`;
-  }
+  values.items.forEach((item, index) => {
+    Object.assign(errors, validateOrderItem(item, options, "items", index));
+  });
 
   return errors;
 }
 
-function Label({
-  htmlFor,
-  children,
-  optional,
-}: {
-  htmlFor: string;
-  children: ReactNode;
-  optional?: boolean;
-}) {
-  return (
-    <label
-      htmlFor={htmlFor}
-      className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold text-zinc-700"
-    >
-      {children}
-      {optional ? (
-        <span className="font-normal text-zinc-400">(opsional)</span>
-      ) : (
-        <span className="text-terracotta">*</span>
-      )}
-    </label>
-  );
-}
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p id={id} role="alert" className="mt-1 text-[11px] font-medium text-red-600">
-      {message}
-    </p>
-  );
-}
-
-function inputClass(error?: string) {
-  return `h-10 w-full rounded-xl border bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:outline-none focus:ring-2 ${
-    error
-      ? "border-red-300 focus:border-red-400 focus:ring-red-100"
-      : "border-zinc-200 focus:border-forest/40 focus:ring-forest/10"
-  }`;
-}
-
-function SectionTitle({ step, title }: { step: string; title: string }) {
-  return (
-    <div className="mb-4 flex items-center gap-2.5">
-      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-cream font-mono text-[10px] font-bold text-forest">
-        {step}
-      </span>
-      <h2 className="text-sm font-semibold text-forest">{title}</h2>
-    </div>
+function focusError(key: string): void {
+  focusField(
+    itemErrorFieldId("admin-item", key) ?? FIELD_IDS[key as OrderFormField],
   );
 }
 
@@ -141,16 +85,34 @@ export function CreateOrderForm() {
   const router = useRouter();
   const [form, setForm] = useState<OrderFormValues>(INITIAL_FORM);
   const [errors, setErrors] = useState<OrderFormErrors>({});
+  const [batches, setBatches] = useState<OrderBatch[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const quantity = Number(form.quantity) || 0;
-  const unitPrice = Number(form.unitPrice) || 0;
-  const dp = Number(form.dp) || 0;
-  const total = quantity * unitPrice;
-  const remaining = Math.max(total - dp, 0);
-  const paidPct = total > 0 ? Math.min(Math.round((dp / total) * 100), 100) : 0;
-  const catalogMatch = findCatalogProduct(form.product.trim());
+  const activeBatch = batches.find((batch) => batch.status === "open") ?? null;
+  const options = useMemo(
+    () => activeProductOptions(activeBatch),
+    [activeBatch],
+  );
+
+  useEffect(() => {
+    let active = true;
+
+    fetch("/api/batches", { cache: "no-store" })
+      .then(async (response) => {
+        const data = (await response.json().catch(() => null)) as
+          | BatchListResponse
+          | null;
+        if (active && data?.ok) setBatches(data.batches);
+      })
+      .catch(() => {
+        // Batch gagal dimuat: form tetap memakai katalog.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function update(field: OrderFormField, value: string): void {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -162,21 +124,49 @@ export function CreateOrderForm() {
     });
   }
 
-  /** Memilih produk katalog sekaligus mengisi harga satuannya. */
-  function updateProduct(value: string): void {
-    const match = findCatalogProduct(value.trim());
+  function updateItem(index: number, field: OrderItemField, value: string): void {
     setForm((previous) => ({
       ...previous,
-      product: value,
-      unitPrice: match ? String(match.price) : previous.unitPrice,
+      items: previous.items.map((item, itemIndex) => {
+        if (itemIndex !== index) return item;
+        return { ...item, [field]: value };
+      }),
     }));
     setErrors((previous) => {
-      if (!previous.product && !previous.unitPrice) return previous;
       const next = { ...previous };
-      delete next.product;
-      if (match) delete next.unitPrice;
+      delete next[`items.${index}.${field}`];
+      if (field === "product") {
+        delete next[`items.${index}.size`];
+        delete next[`items.${index}.color`];
+      }
       return next;
     });
+  }
+
+  function addItem(): void {
+    if (form.items.length >= MAX_ORDER_ITEMS) return;
+    setForm((previous) => ({
+      ...previous,
+      items: [...previous.items, createOrderItem()],
+    }));
+    setErrors((previous) =>
+      Object.fromEntries(
+        Object.entries(previous).filter(([key]) => !key.startsWith("items.")),
+      ),
+    );
+  }
+
+  function removeItem(index: number): void {
+    if (form.items.length <= 1) return;
+    setForm((previous) => ({
+      ...previous,
+      items: previous.items.filter((_, itemIndex) => itemIndex !== index),
+    }));
+    setErrors((previous) =>
+      Object.fromEntries(
+        Object.entries(previous).filter(([key]) => !key.startsWith("items.")),
+      ),
+    );
   }
 
   async function copyPublicLink(): Promise<void> {
@@ -191,36 +181,55 @@ export function CreateOrderForm() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    const nextErrors = validate(form);
+    const nextErrors = validate(form, options);
     setErrors(nextErrors);
 
-    const firstInvalid = Object.keys(nextErrors)[0] as
-      | OrderFormField
-      | undefined;
+    const firstInvalid = Object.keys(nextErrors)[0];
     if (firstInvalid) {
-      document.getElementById(FIELD_IDS[firstInvalid])?.focus();
+      focusError(firstInvalid);
       return;
     }
 
-    const payload: CreateOrderInput = {
-      customerName: form.customerName,
-      contact: form.contact,
-      product: form.product,
-      variant: form.variant,
-      quantity,
-      unitPrice,
-      dp,
-      shippingAddress: form.shippingAddress,
-      notes: form.notes,
-    };
+    const notes = form.notes.trim();
+    const payloads: CreateOrderInput[] = form.items.map((item) => {
+      const option = findProductOption(options, item.product);
+      const quantity = Number(item.quantity);
+
+      return {
+        customerName: form.customerName.trim(),
+        contact: form.contact.trim(),
+        product: option?.name ?? item.product.trim(),
+        size: item.size.trim(),
+        color: item.color.trim(),
+        variant: orderItemVariant(item),
+        quantity,
+        unitPrice: option?.price ?? 0,
+        dp: 0,
+        // Alamat sudah masuk ke catatan; kolom lama tetap diisi.
+        shippingAddress: notes,
+        notes: notes || undefined,
+        batch: activeBatch
+          ? {
+              id: activeBatch.id,
+              slug: activeBatch.slug,
+              title: activeBatch.title,
+              answers: [],
+            }
+          : undefined,
+      };
+    });
 
     setSubmitting(true);
-    addOrder(payload);
+    for (const payload of payloads) {
+      addOrder(payload);
+    }
     router.push("/pesanan");
   }
 
   return (
     <div>
+      <OrdersHubTabs />
+
       <Link
         href="/pesanan"
         className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 transition hover:text-forest"
@@ -229,18 +238,19 @@ export function CreateOrderForm() {
         Kembali ke Pesanan PO
       </Link>
 
-      <div className="mt-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-          Menu Input Pesanan
-        </p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
-          Tambah Pesanan PO
-        </h1>
-        <p className="mt-1 max-w-xl text-sm text-zinc-500">
-          Catat pesanan custom secara terstruktur. Kolom bertanda{" "}
-          <span className="font-semibold text-terracotta">*</span> wajib diisi
-          sebelum pesanan disimpan.
-        </p>
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
+            Menu Input Pesanan
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
+            Tambah Pesanan PO
+          </h1>
+          <p className="mt-1 max-w-xl text-sm text-zinc-500">
+            Isi identitas sekali, lalu tambahkan item. Setiap kartu memakai empat
+            field yang sama dengan form publik dan menjadi satu PO terpisah.
+          </p>
+        </div>
       </div>
 
       <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-dashed border-forest/25 bg-white/70 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
@@ -257,8 +267,8 @@ export function CreateOrderForm() {
               <code className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[10px] text-forest">
                 /form
               </code>
-              . Pelanggan mengisi sendiri, lalu pesanannya otomatis masuk ke
-              tabel Pesanan PO.
+              . Struktur field-nya identik dengan form ini, including kartu item
+              berulang.
             </p>
           </div>
         </div>
@@ -312,8 +322,8 @@ export function CreateOrderForm() {
                 />
               </div>
 
-              <div>
-                <Label htmlFor="contact">Kontak (WhatsApp/Instagram)</Label>
+              <div className="sm:col-span-2">
+                <Label htmlFor="contact">Nomor WhatsApp</Label>
                 <input
                   id="contact"
                   type="text"
@@ -328,171 +338,57 @@ export function CreateOrderForm() {
                 <FieldError id="contact-error" message={errors.contact} />
               </div>
 
-              <div>
-                <Label htmlFor="shipping-address">Alamat pengiriman</Label>
-                <input
-                  id="shipping-address"
-                  type="text"
-                  value={form.shippingAddress}
-                  onChange={(event) =>
-                    update("shippingAddress", event.target.value)
-                  }
-                  placeholder="Jalan, nomor, kota"
-                  autoComplete="off"
-                  aria-invalid={Boolean(errors.shippingAddress)}
-                  aria-describedby={
-                    errors.shippingAddress ? "shipping-address-error" : undefined
-                  }
-                  className={inputClass(errors.shippingAddress)}
-                />
-                <FieldError
-                  id="shipping-address-error"
-                  message={errors.shippingAddress}
-                />
-              </div>
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
-            <SectionTitle step="02" title="Detail produk custom" />
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="product">Produk</Label>
-                <input
-                  id="product"
-                  type="text"
-                  list="product-options"
-                  value={form.product}
-                  onChange={(event) => updateProduct(event.target.value)}
-                  placeholder="Pilih atau tulis produk"
-                  autoComplete="off"
-                  aria-invalid={Boolean(errors.product)}
-                  aria-describedby={errors.product ? "product-error" : undefined}
-                  className={inputClass(errors.product)}
-                />
-                <datalist id="product-options">
-                  {PRODUCT_OPTIONS.map((option) => (
-                    <option key={option} value={option} />
-                  ))}
-                </datalist>
-                <FieldError id="product-error" message={errors.product} />
-              </div>
-
-              <div>
-                <Label htmlFor="variant" optional>
-                  Spesifikasi custom
-                </Label>
-                <input
-                  id="variant"
-                  type="text"
-                  value={form.variant}
-                  onChange={(event) => update("variant", event.target.value)}
-                  placeholder="Ukuran, warna, bordir, dll."
-                  autoComplete="off"
-                  className={inputClass()}
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="quantity">Kuantitas</Label>
-                <input
-                  id="quantity"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={1}
-                  value={form.quantity}
-                  onChange={(event) => update("quantity", event.target.value)}
-                  aria-invalid={Boolean(errors.quantity)}
-                  aria-describedby={
-                    errors.quantity ? "quantity-error" : undefined
-                  }
-                  className={inputClass(errors.quantity)}
-                />
-                <FieldError id="quantity-error" message={errors.quantity} />
-              </div>
-
-              <div>
-                <Label htmlFor="unit-price">Harga satuan (Rp)</Label>
-                <input
-                  id="unit-price"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step={500}
-                  value={form.unitPrice}
-                  onChange={(event) => update("unitPrice", event.target.value)}
-                  placeholder="Contoh: 385000"
-                  aria-invalid={Boolean(errors.unitPrice)}
-                  aria-describedby={
-                    errors.unitPrice ? "unit-price-error" : undefined
-                  }
-                  className={inputClass(errors.unitPrice)}
-                />
-                <FieldError id="unit-price-error" message={errors.unitPrice} />
-                {catalogMatch && (
-                  <p className="mt-1 text-[10px] font-medium text-emerald-700">
-                    Produk katalog — harga {formatCurrency(catalogMatch.price)} terisi otomatis.
-                  </p>
-                )}
-              </div>
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
-            <SectionTitle step="03" title="Pembayaran & catatan" />
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="dp">Nominal DP diterima (Rp)</Label>
-                  <div className="mb-1.5 flex gap-1.5">
-                    <button
-                      type="button"
-                      disabled={total <= 0}
-                      onClick={() => update("dp", String(Math.round(total / 2)))}
-                      className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[9px] font-semibold text-zinc-600 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      50%
-                    </button>
-                    <button
-                      type="button"
-                      disabled={total <= 0}
-                      onClick={() => update("dp", String(total))}
-                      className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[9px] font-semibold text-zinc-600 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Lunas
-                    </button>
-                  </div>
-                </div>
-                <input
-                  id="dp"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step={500}
-                  value={form.dp}
-                  onChange={(event) => update("dp", event.target.value)}
-                  placeholder="Contoh: 150000"
-                  aria-invalid={Boolean(errors.dp)}
-                  aria-describedby={errors.dp ? "dp-error" : undefined}
-                  className={inputClass(errors.dp)}
-                />
-                <FieldError id="dp-error" message={errors.dp} />
-              </div>
-
-              <div>
+              <div className="sm:col-span-2">
                 <Label htmlFor="notes" optional>
-                  Catatan tambahan
+                  Catatan (termasuk alamat pengiriman)
                 </Label>
                 <textarea
                   id="notes"
                   value={form.notes}
                   onChange={(event) => update("notes", event.target.value)}
-                  placeholder="Permintaan khusus, tenggat, atau info pengiriman"
+                  placeholder="Alamat lengkap, permintaan khusus, atau tenggat"
                   rows={2}
                   className="min-h-[40px] w-full resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
                 />
+                <FieldError id="notes-error" message={errors.notes} />
               </div>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+            <SectionTitle step="02" title="Item pesanan" />
+            <p className="-mt-2 mb-3 text-[10px] leading-relaxed text-zinc-400">
+              Empat field per item. Opsi mengikuti batch aktif bila ada, jika
+              tidak maka memakai katalog.
+            </p>
+
+            <div className="space-y-3">
+              {form.items.map((item, index) => (
+                <OrderItemCard
+                  key={index}
+                  prefix="admin-item"
+                  index={index}
+                  item={item}
+                  options={options}
+                  errors={errors}
+                  onChange={(field, value) => updateItem(index, field, value)}
+                  onRemove={() => removeItem(index)}
+                  canRemove={form.items.length > 1}
+                />
+              ))}
+            </div>
+
+            <div className="mt-3">
+              <AddItemButton
+                onClick={addItem}
+                disabled={form.items.length >= MAX_ORDER_ITEMS}
+                label="Tambah Item"
+              />
+              {form.items.length >= MAX_ORDER_ITEMS && (
+                <p className="mt-1.5 text-center text-[10px] text-zinc-400">
+                  Maksimal {MAX_ORDER_ITEMS} item per pengajuan.
+                </p>
+              )}
             </div>
           </section>
         </div>
@@ -509,51 +405,32 @@ export function CreateOrderForm() {
             </div>
 
             <div className="mt-4 space-y-2 text-xs">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-zinc-500">Total harga</span>
-                <span className="font-semibold text-zinc-900">
-                  {formatCurrency(total)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-zinc-500">DP diterima</span>
-                <span className="font-semibold text-zinc-900">
-                  {formatCurrency(dp)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3 border-t border-dashed border-zinc-200 pt-2">
-                <span className="font-medium text-zinc-600">Sisa pelunasan</span>
-                <span
-                  className={`text-sm font-bold ${
-                    remaining === 0 && total > 0
-                      ? "text-emerald-700"
-                      : "text-terracotta"
-                  }`}
-                >
-                  {formatCurrency(Math.max(total - dp, 0))}
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center gap-2">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100">
+              {form.items.map((item, index) => (
                 <div
-                  className={`h-full rounded-full ${
-                    paidPct === 100 ? "bg-emerald-500" : "bg-terracotta"
-                  }`}
-                  style={{ width: `${paidPct}%` }}
-                />
-              </div>
-              <span className="text-[10px] font-medium text-zinc-400">
-                {paidPct}%
-              </span>
+                  key={index}
+                  className="flex items-start justify-between gap-3 border-b border-dashed border-zinc-100 pb-2 last:border-0"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-zinc-800">
+                      {item.product || `Item ${index + 1}`}
+                    </p>
+                    <p className="text-[10px] text-zinc-400">
+                      {item.size || "Size"} Â· {item.color || "Warna"} Â·{" "}
+                      {item.quantity || 0} pcs
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-semibold text-zinc-900">{item.quantity || 0} pcs</span>
+                </div>
+              ))}
+              <p className="text-[10px] text-zinc-400">
+                {form.items.length} PO akan dibuat setelah disimpan.
+              </p>
             </div>
 
             <p className="mt-3 rounded-lg bg-[#FAF8F3] px-2.5 py-2 text-[10px] leading-relaxed text-zinc-500">
-              Sisa pelunasan dihitung otomatis dari total harga dikurangi DP.
-              Status awal pesanan adalah{" "}
-              <strong className="text-zinc-700">DP</strong>. Setelah disimpan,
-              pesanan langsung tampil di tabel Pesanan PO.
+              Status awal setiap pesanan adalah{" "}
+              <strong className="text-zinc-700">DP</strong> dengan nominal Rp 0.
+              Pemilik bisa mencatat DP lewat tabel Pesanan PO setelah disimpan.
             </p>
 
             {Object.keys(errors).length > 0 && (
@@ -572,7 +449,7 @@ export function CreateOrderForm() {
               ) : (
                 <>
                   <CheckIcon className="h-4 w-4" />
-                  Simpan Pesanan
+                  Simpan {form.items.length} Pesanan
                 </>
               )}
             </button>
@@ -588,3 +465,4 @@ export function CreateOrderForm() {
     </div>
   );
 }
+

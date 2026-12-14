@@ -3,122 +3,78 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  useMemo,
   useState,
-  type ChangeEvent,
+
   type FormEvent,
   type ReactNode,
 } from "react";
 import { validateBatchAnswers } from "@/lib/batch";
-import { formatCurrency, formatShortDate } from "@/lib/format";
-import { isValidProofImage } from "@/lib/public-order";
-import { compressProofImage } from "@/lib/proof-image";
+import { formatShortDate } from "@/lib/format";
+import {
+  batchProductOptions,
+  createOrderItem,
+  findProductOption,
+  orderItemVariant,
+  validateOrderItem,
+  type OrderItemField,
+} from "@/lib/order-items";
 import type {
   BatchField,
   OrderBatch,
+  OrderItemValue,
+  PublicOrderFormErrors,
   SubmissionCreateResponse,
 } from "@/lib/types";
 import {
   ArrowLeftIcon,
   CheckIcon,
-  ChevronRightIcon,
   SparklesIcon,
-  TrashIcon,
-  UploadIcon,
   WalletIcon,
 } from "./icons";
+import {
+  FieldError,
+  focusField,
+  inputClass,
+  itemErrorFieldId,
+  Label,
+  OrderItemCard,
+  SectionTitle,
+} from "./order-fields";
 
 type FormValues = {
   customerName: string;
   contact: string;
-  shippingAddress: string;
-  productId: string;
-  variant: string;
-  quantity: string;
   notes: string;
-  proofImage: string;
+  items: OrderItemValue[];
+};
+
+type SubmittedItem = {
+  reference: string;
+  product: string;
+  size: string;
+  color: string;
+  quantity: number;
 };
 
 type SubmitResult = {
-  reference: string;
   customerName: string;
   batchTitle: string;
-  product: string;
-  quantity: number;
-  total: number;
-  hasProof: boolean;
+  items: SubmittedItem[];
 };
 
 const INITIAL_VALUES: FormValues = {
   customerName: "",
   contact: "",
-  shippingAddress: "",
-  productId: "",
-  variant: "",
-  quantity: "1",
   notes: "",
-  proofImage: "",
+  items: [createOrderItem()],
 };
 
 const CORE_FIELD_IDS: Record<string, string> = {
   customerName: "batch-customer-name",
   contact: "batch-contact",
-  shippingAddress: "batch-shipping-address",
-  productId: "batch-product",
-  quantity: "batch-quantity",
-  proofImage: "batch-proof",
+  notes: "batch-notes",
 };
-
-function Label({
-  htmlFor,
-  children,
-  optional,
-}: {
-  htmlFor: string;
-  children: ReactNode;
-  optional?: boolean;
-}) {
-  return (
-    <label
-      htmlFor={htmlFor}
-      className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold text-zinc-700"
-    >
-      {children}
-      {optional ? (
-        <span className="font-normal text-zinc-400">(opsional)</span>
-      ) : (
-        <span className="text-terracotta">*</span>
-      )}
-    </label>
-  );
-}
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p id={id} role="alert" className="mt-1 text-[11px] font-medium text-red-600">
-      {message}
-    </p>
-  );
-}
-
-function inputClass(error?: string): string {
-  return `h-10 w-full rounded-xl border bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:outline-none focus:ring-2 ${
-    error
-      ? "border-red-300 focus:border-red-400 focus:ring-red-100"
-      : "border-zinc-200 focus:border-forest/40 focus:ring-forest/10"
-  }`;
-}
-
-function SectionTitle({ step, title }: { step: string; title: string }) {
-  return (
-    <div className="mb-4 flex items-center gap-2.5">
-      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-cream font-mono text-[10px] font-bold text-forest">
-        {step}
-      </span>
-      <h2 className="text-sm font-semibold text-forest">{title}</h2>
-    </div>
-  );
-}
 
 function AnswerField({
   field,
@@ -207,86 +163,58 @@ function SuccessCard({
             <CheckIcon className="h-7 w-7" />
           </span>
           <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-700">
-            Pengajuan terkirim
+            {result.items.length} pengajuan terkirim
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-3xl">
             Terima kasih, {result.customerName}!
           </h1>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-600">
             Pesananmu untuk batch <strong>{result.batchTitle}</strong> sudah masuk
-            ke dashboard pemilik chiessewby. Kami akan menghubungi lewat kontak
-            yang kamu isi.
+            ke dashboard pemilik. Kami akan menghubungi lewat kontak yang kamu isi
+            untuk konfirmasi.
           </p>
         </div>
 
         <div className="px-6 py-6 sm:px-10">
           <div className="flex items-center justify-between rounded-xl bg-[#FAF8F3] px-4 py-3">
             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-              Kode pengajuan
+              Total item
             </span>
             <span className="font-mono text-sm font-bold text-forest">
-              {result.reference}
+              {result.items.length} item
             </span>
           </div>
 
-          <dl className="mt-4 space-y-2.5 text-xs">
-            <div className="flex items-start justify-between gap-4">
-              <dt className="text-zinc-500">Batch</dt>
-              <dd className="text-right font-semibold text-zinc-900">
-                {result.batchTitle}
-              </dd>
-            </div>
-            <div className="flex items-start justify-between gap-4">
-              <dt className="text-zinc-500">Produk</dt>
-              <dd className="text-right font-semibold text-zinc-900">
-                {result.product}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <dt className="text-zinc-500">Kuantitas</dt>
-              <dd className="font-semibold text-zinc-900">
-                {result.quantity} pcs
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <dt className="text-zinc-500">Total harga produk</dt>
-              <dd className="font-semibold text-zinc-900">
-                {formatCurrency(result.total)}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4 border-t border-dashed border-zinc-200 pt-2.5">
-              <dt className="text-zinc-500">Bukti pembayaran</dt>
-              <dd
-                className={`font-semibold ${
-                  result.hasProof ? "text-emerald-700" : "text-zinc-500"
-                }`}
-              >
-                {result.hasProof ? "Terlampir" : "Tidak dilampirkan"}
-              </dd>
-            </div>
-          </dl>
+          <ul className="mt-4 divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+            {result.items.map((item, index) => (
+              <li key={item.reference} className="flex flex-col gap-1 px-3 py-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-xs font-semibold text-zinc-800">
+                    {index + 1}. {item.product}
+                  </span>
+                  <span className="text-[10px] font-semibold text-forest">{item.quantity} pcs</span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10px] text-zinc-500">{item.size} · {item.color}</span>
+                  <span className="font-mono text-[9px] text-zinc-400">{item.reference}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
 
           <p className="mt-5 rounded-xl bg-sky-50 px-3 py-2.5 text-[11px] leading-relaxed text-sky-800 ring-1 ring-inset ring-sky-100">
-            Total di atas belum termasuk ongkir. Pemilik akan mengonfirmasi total
-            akhir, DP, ongkir, dan instruksi pembayaran lewat chat.
+            Pemilik akan mengonfirmasi detail, total, ongkir, dan instruksi pembayaran lewat chat.
           </p>
 
-          <div className="mt-5 grid gap-2 sm:grid-cols-2">
+          <div className="mt-5">
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
             >
               <ArrowLeftIcon className="h-4 w-4" />
               Isi pesanan lain
             </button>
-            <Link
-              href="/form"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 text-sm font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
-            >
-              Lihat form lain
-              <ChevronRightIcon className="h-4 w-4" />
-            </Link>
           </div>
         </div>
       </div>
@@ -332,21 +260,15 @@ export function BatchOrderForm({
 }) {
   const [values, setValues] = useState<FormValues>(INITIAL_VALUES);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<PublicOrderFormErrors>({});
   const [serverMessage, setServerMessage] = useState<string | null>(null);
-  const [proofName, setProofName] = useState("");
-  const [proofError, setProofError] = useState<string | null>(null);
-  const [processingProof, setProcessingProof] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
 
-  const selectedProduct =
-    batch?.products.find((product) => product.id === values.productId) ?? null;
-  const quantity = Number(values.quantity) || 0;
-  const total = selectedProduct ? selectedProduct.price * quantity : 0;
-  const closed = batch ? batch.status !== "open" : false;
+  const options = useMemo(() => batchProductOptions(batch), [batch]);
+  const closed = batch.status !== "open";
 
-  function update(field: keyof FormValues, value: string): void {
+  function update(field: keyof Omit<FormValues, "items">, value: string): void {
     setValues((previous) => ({ ...previous, [field]: value }));
     setServerMessage(null);
     setErrors((previous) => {
@@ -356,6 +278,28 @@ export function BatchOrderForm({
       return next;
     });
   }
+
+  function updateItem(index: number, field: OrderItemField, value: string): void {
+    setValues((previous) => ({
+      ...previous,
+      items: previous.items.map((item, itemIndex) => {
+        if (itemIndex !== index) return item;
+        return { ...item, [field]: value };
+      }),
+    }));
+    setServerMessage(null);
+    setErrors((previous) => {
+      const next = { ...previous };
+      delete next[`items.${index}.${field}`];
+      if (field === "product") {
+        delete next[`items.${index}.size`];
+        delete next[`items.${index}.color`];
+      }
+      return next;
+    });
+  }
+
+
 
   function updateAnswer(fieldId: string, value: string): void {
     setAnswers((previous) => ({ ...previous, [fieldId]: value }));
@@ -368,43 +312,20 @@ export function BatchOrderForm({
     });
   }
 
-  async function handleProofChange(
-    event: ChangeEvent<HTMLInputElement>,
-  ): Promise<void> {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
-    setProofError(null);
-    setProcessingProof(true);
-
-    try {
-      const dataUrl = await compressProofImage(file);
-      update("proofImage", dataUrl);
-      setProofName(file.name);
-    } catch (error) {
-      setProofName("");
-      setProofError(
-        error instanceof Error ? error.message : "Gagal memproses gambar.",
-      );
-    } finally {
-      setProcessingProof(false);
-    }
+  function focusError(key: string): void {
+    focusField(
+      itemErrorFieldId("batch-item", key) ??
+        CORE_FIELD_IDS[key] ??
+        `batch-answer-${key}`,
+    );
   }
 
-  function removeProof(): void {
-    update("proofImage", "");
-    setProofName("");
-    setProofError(null);
-  }
 
   function resetForm(): void {
     setValues(INITIAL_VALUES);
     setAnswers({});
     setErrors({});
     setServerMessage(null);
-    setProofName("");
-    setProofError(null);
     setResult(null);
   }
 
@@ -412,9 +333,8 @@ export function BatchOrderForm({
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> {
     event.preventDefault();
-    if (!batch) return;
 
-    const nextErrors: Record<string, string> = {};
+    const nextErrors: PublicOrderFormErrors = {};
 
     if (values.customerName.trim().length < 2) {
       nextErrors.customerName = "Nama minimal 2 karakter.";
@@ -422,33 +342,21 @@ export function BatchOrderForm({
     if (!values.contact.trim()) {
       nextErrors.contact = "Nomor WhatsApp atau Instagram wajib diisi.";
     }
-    if (values.shippingAddress.trim().length < 8) {
-      nextErrors.shippingAddress = "Alamat pengiriman terlalu singkat.";
-    }
-    if (!selectedProduct) {
-      nextErrors.productId = "Pilih produk dari daftar batch.";
+    if (values.notes.length > 500) {
+      nextErrors.notes = "Catatan maksimal 500 karakter.";
     }
 
-    const parsedQuantity = Number(values.quantity);
-    if (
-      !values.quantity.trim() ||
-      !Number.isInteger(parsedQuantity) ||
-      parsedQuantity <= 0
-    ) {
-      nextErrors.quantity = "Kuantitas harus bilangan bulat lebih dari 0.";
-    } else if (parsedQuantity > 50) {
-      nextErrors.quantity = "Untuk pesanan di atas 50 pcs, hubungi kami langsung.";
-    }
+    values.items.forEach((item, index) => {
+      Object.assign(
+        nextErrors,
+        validateOrderItem(item, options, "items", index),
+      );
+    });
 
-    if (values.proofImage && !isValidProofImage(values.proofImage)) {
-      nextErrors.proofImage =
-        "Bukti tidak valid. Gunakan gambar JPG, PNG, atau WebP.";
-    }
-
-    const answerValidation = validateBatchAnswers(
-      batch,
-      Object.entries(answers).map(([fieldId, value]) => ({ fieldId, value })),
-    );
+    const answerEntries = Object.entries(answers)
+      .map(([fieldId, value]) => ({ fieldId, value: value.trim() }))
+      .filter((answer) => answer.value.length > 0);
+    const answerValidation = validateBatchAnswers(batch, answerEntries);
     Object.assign(nextErrors, answerValidation.errors);
 
     setErrors(nextErrors);
@@ -456,63 +364,89 @@ export function BatchOrderForm({
 
     const firstInvalid = Object.keys(nextErrors)[0];
     if (firstInvalid) {
-      const targetId =
-        CORE_FIELD_IDS[firstInvalid] ?? `batch-answer-${firstInvalid}`;
-      document.getElementById(targetId)?.focus();
+      focusError(firstInvalid);
       return;
     }
 
-    const payload = {
-      batchSlug: batch.slug,
-      customerName: values.customerName.trim(),
-      contact: values.contact.trim(),
-      shippingAddress: values.shippingAddress.trim(),
-      productId: values.productId,
-      variant: values.variant.trim(),
-      quantity: parsedQuantity,
-      notes: values.notes.trim() || undefined,
-      proofImage: values.proofImage || undefined,
-      answers: Object.entries(answers)
-        .map(([fieldId, value]) => ({ fieldId, value: value.trim() }))
-        .filter((answer) => answer.value.length > 0),
-    };
-
     setSubmitting(true);
+    const submitted: SubmittedItem[] = [];
+    const notes = values.notes.trim();
 
     try {
-      const response = await fetch("/api/submissions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      for (const [index, item] of values.items.entries()) {
+        const option = findProductOption(options, item.product);
+        const payload = {
+          batchSlug: batch.slug,
+          customerName: values.customerName.trim(),
+          contact: values.contact.trim(),
+          productId: item.product,
+          size: item.size.trim(),
+          color: item.color.trim(),
+          variant: orderItemVariant(item),
+          quantity: Number(item.quantity),
+          notes: notes || undefined,
+          answers: answerEntries,
+        };
 
-      const data = (await response.json()) as SubmissionCreateResponse;
+        try {
+          const response = await fetch("/api/submissions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = (await response.json()) as SubmissionCreateResponse;
 
-      if (!data.ok) {
-        setServerMessage(data.message);
-        if (data.errors) setErrors(data.errors);
-        return;
-      }
+          if (!data.ok) {
+            const mapped: PublicOrderFormErrors = {};
+            for (const [field, message] of Object.entries(data.errors ?? {})) {
+              if (field === "productId" || field === "product") {
+                mapped[`items.${index}.product`] = message;
+              } else if (["size", "color", "quantity"].includes(field)) {
+                mapped[`items.${index}.${field}`] = message;
+              } else {
+                mapped[field] = message;
+              }
+            }
+            setErrors(mapped);
+            setServerMessage(
+              `Item ${index + 1} gagal: ${data.message}${
+                submitted.length > 0
+                  ? ` ${submitted.length} item sebelumnya sudah terkirim.`
+                  : ""
+              }`,
+            );
+            if (Object.keys(mapped).length > 0) {
+              focusError(Object.keys(mapped)[0]);
+            }
+            return;
+          }
 
-      if (!response.ok) {
-        setServerMessage("Pengajuan gagal dikirim. Coba lagi sebentar.");
-        return;
+          if (!response.ok) {
+            setServerMessage("Pengajuan gagal dikirim. Coba lagi sebentar.");
+            return;
+          }
+
+          submitted.push({
+            reference: data.reference,
+            product: option?.name ?? item.product,
+            size: payload.size,
+            color: payload.color,
+            quantity: payload.quantity,
+          });
+        } catch {
+          setServerMessage(
+            "Tidak dapat menghubungi server. Periksa koneksi lalu coba lagi.",
+          );
+          return;
+        }
       }
 
       setResult({
-        reference: data.reference,
-        customerName: payload.customerName,
+        customerName: values.customerName.trim(),
         batchTitle: batch.title,
-        product: selectedProduct?.name ?? payload.productId,
-        quantity: parsedQuantity,
-        total: parsedQuantity * (selectedProduct?.price ?? 0),
-        hasProof: Boolean(payload.proofImage),
+        items: submitted,
       });
       window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch {
-      setServerMessage(
-        "Tidak dapat menghubungi server. Periksa koneksi lalu coba lagi.",
-      );
     } finally {
       setSubmitting(false);
     }
@@ -542,11 +476,9 @@ export function BatchOrderForm({
             </span>
           </Link>
 
-          {batch && (
-            <span className="hidden max-w-[220px] truncate rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white/70 sm:block">
-              {batch.title}
-            </span>
-          )}
+          <span className="hidden max-w-[220px] truncate rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white/70 sm:block">
+            {batch.title}
+          </span>
         </div>
       </header>
 
@@ -626,8 +558,8 @@ export function BatchOrderForm({
                       />
                     </div>
 
-                    <div>
-                      <Label htmlFor="batch-contact">WhatsApp / Instagram</Label>
+                    <div className="sm:col-span-2">
+                      <Label htmlFor="batch-contact">Nomor WhatsApp</Label>
                       <input
                         id="batch-contact"
                         type="text"
@@ -635,7 +567,7 @@ export function BatchOrderForm({
                         onChange={(event) =>
                           update("contact", event.target.value)
                         }
-                        placeholder="0812-3456-7890 atau @username"
+                        placeholder="0812-3456-7890"
                         autoComplete="tel"
                         aria-invalid={Boolean(errors.contact)}
                         aria-describedby={
@@ -649,134 +581,15 @@ export function BatchOrderForm({
                       />
                     </div>
 
-                    <div>
-                      <Label htmlFor="batch-shipping-address">
-                        Alamat pengiriman
-                      </Label>
-                      <input
-                        id="batch-shipping-address"
-                        type="text"
-                        value={values.shippingAddress}
-                        onChange={(event) =>
-                          update("shippingAddress", event.target.value)
-                        }
-                        placeholder="Jalan, nomor, kota, kode pos"
-                        autoComplete="street-address"
-                        aria-invalid={Boolean(errors.shippingAddress)}
-                        aria-describedby={
-                          errors.shippingAddress
-                            ? "batch-shipping-address-error"
-                            : undefined
-                        }
-                        className={inputClass(errors.shippingAddress)}
-                      />
-                      <FieldError
-                        id="batch-shipping-address-error"
-                        message={errors.shippingAddress}
-                      />
-                    </div>
-                  </div>
-                </section>
-
-                <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
-                  <SectionTitle step="02" title="Detail pesanan" />
-                  <div className="grid gap-3.5 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <Label htmlFor="batch-product">Produk batch</Label>
-                      <select
-                        id="batch-product"
-                        value={values.productId}
-                        onChange={(event) =>
-                          update("productId", event.target.value)
-                        }
-                        aria-invalid={Boolean(errors.productId)}
-                        aria-describedby={
-                          errors.productId ? "batch-product-error" : undefined
-                        }
-                        className={inputClass(errors.productId)}
-                      >
-                        <option value="">Pilih produk…</option>
-                        {batch.products.map((product) => (
-                          <option key={product.id} value={product.id}>
-                            {product.name} — {formatCurrency(product.price)}
-                          </option>
-                        ))}
-                      </select>
-                      <FieldError
-                        id="batch-product-error"
-                        message={errors.productId}
-                      />
-
-                      {selectedProduct?.description && (
-                        <div className="mt-2 flex items-start gap-2 rounded-lg bg-[#FAF8F3] px-2.5 py-2">
-                          <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-terracotta" />
-                          <p className="text-[10px] leading-relaxed text-zinc-500">
-                            {selectedProduct.description}{" "}
-                            <strong className="text-zinc-700">
-                              Harga satuan{" "}
-                              {formatCurrency(selectedProduct.price)}
-                            </strong>
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <Label htmlFor="batch-variant" optional>
-                        Spesifikasi custom
-                      </Label>
-                      <input
-                        id="batch-variant"
-                        type="text"
-                        value={values.variant}
-                        onChange={(event) =>
-                          update("variant", event.target.value)
-                        }
-                        placeholder="Ukuran, warna, bordir, dll."
-                        className={inputClass(errors.variant)}
-                      />
-                      <FieldError
-                        id="batch-variant-error"
-                        message={errors.variant}
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="batch-quantity">Kuantitas</Label>
-                      <input
-                        id="batch-quantity"
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={50}
-                        step={1}
-                        value={values.quantity}
-                        onChange={(event) =>
-                          update("quantity", event.target.value)
-                        }
-                        aria-invalid={Boolean(errors.quantity)}
-                        aria-describedby={
-                          errors.quantity ? "batch-quantity-error" : undefined
-                        }
-                        className={inputClass(errors.quantity)}
-                      />
-                      <FieldError
-                        id="batch-quantity-error"
-                        message={errors.quantity}
-                      />
-                    </div>
-
                     <div className="sm:col-span-2">
                       <Label htmlFor="batch-notes" optional>
-                        Catatan tambahan
+                        Catatan (termasuk alamat pengiriman)
                       </Label>
                       <textarea
                         id="batch-notes"
                         value={values.notes}
-                        onChange={(event) =>
-                          update("notes", event.target.value)
-                        }
-                        placeholder="Permintaan khusus, tenggat, atau info pengiriman"
+                        onChange={(event) => update("notes", event.target.value)}
+                        placeholder="Alamat lengkap, permintaan khusus, atau tenggat"
                         rows={2}
                         className="min-h-[40px] w-full resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
                       />
@@ -785,6 +598,31 @@ export function BatchOrderForm({
                         message={errors.notes}
                       />
                     </div>
+                  </div>
+                </section>
+
+                <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+                  <SectionTitle step="02" title="Item pesanan" />
+                  <p className="-mt-2 mb-3 text-[10px] leading-relaxed text-zinc-400">
+                    Isi detail produk yang kamu pesan.
+                  </p>
+
+                  <div className="space-y-3">
+                    {values.items.map((item, index) => (
+                      <OrderItemCard
+                        key={index}
+                        prefix="batch-item"
+                        index={index}
+                        item={item}
+                        options={options}
+                        errors={errors}
+                        onChange={(field, value) =>
+                          updateItem(index, field, value)
+                        }
+                        canRemove={false}
+                        showHeader={false}
+                      />
+                    ))}
                   </div>
                 </section>
 
@@ -809,80 +647,6 @@ export function BatchOrderForm({
                   </section>
                 )}
 
-                <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
-                  <SectionTitle
-                    step={batch.fields.length > 0 ? "04" : "03"}
-                    title="Bukti pembayaran"
-                  />
-                  <p className="-mt-2 mb-3 text-[10px] leading-relaxed text-zinc-400">
-                    Opsional. Unggah screenshot bukti transfer agar pemilik bisa
-                    memverifikasi lebih cepat.
-                  </p>
-
-                  <div className="rounded-xl border border-dashed border-zinc-300 bg-[#FAF8F3] p-3">
-                    <label
-                      htmlFor="batch-proof"
-                      className="flex cursor-pointer items-center gap-2.5"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-forest ring-1 ring-zinc-200">
-                        <UploadIcon className="h-4 w-4" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-xs font-semibold text-zinc-700">
-                          {processingProof
-                            ? "Memproses gambar…"
-                            : "Pilih gambar bukti"}
-                        </span>
-                        <span className="block text-[10px] text-zinc-400">
-                          JPG, PNG, atau WebP • maks. 5 MB
-                        </span>
-                      </span>
-                    </label>
-                    <input
-                      id="batch-proof"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handleProofChange}
-                      disabled={processingProof}
-                      className="sr-only"
-                    />
-                  </div>
-
-                  <FieldError
-                    id="batch-proof-error"
-                    message={proofError ?? errors.proofImage}
-                  />
-
-                  {values.proofImage && (
-                    <div className="mt-2.5 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2">
-                      <Image
-                        src={values.proofImage}
-                        alt="Pratinjau bukti pembayaran"
-                        width={320}
-                        height={200}
-                        unoptimized
-                        className="h-14 w-14 rounded-lg border border-emerald-200 bg-white object-cover"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[11px] font-semibold text-zinc-700">
-                          {proofName || "bukti-pembayaran.jpg"}
-                        </p>
-                        <p className="text-[10px] text-emerald-700">
-                          Gambar siap dilampirkan
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={removeProof}
-                        aria-label="Hapus bukti pembayaran"
-                        title="Hapus bukti"
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white hover:text-red-600"
-                      >
-                        <TrashIcon className="h-4 w-4" />
-                      </button>
-                    </div>
-                  )}
-                </section>
               </div>
 
               <aside className="lg:sticky lg:top-6">
@@ -901,41 +665,19 @@ export function BatchOrderForm({
                   </p>
 
                   <div className="mt-3 space-y-2 text-xs">
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="text-zinc-500">Produk</span>
-                      <span className="max-w-[160px] text-right font-semibold text-zinc-900">
-                        {selectedProduct?.name ?? "Belum dipilih"}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-zinc-500">Kuantitas</span>
-                      <span className="font-semibold text-zinc-900">
-                        {values.quantity || 0} pcs
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 border-t border-dashed border-zinc-200 pt-2">
-                      <span className="text-zinc-500">Total harga produk</span>
-                      <span className="font-semibold text-zinc-900">
-                        {formatCurrency(total)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-zinc-500">Bukti pembayaran</span>
-                      <span
-                        className={`font-semibold ${
-                          values.proofImage
-                            ? "text-emerald-700"
-                            : "text-zinc-500"
-                        }`}
-                      >
-                        {values.proofImage ? "Terlampir" : "Belum ada"}
-                      </span>
-                    </div>
+                    {values.items.map((item, index) => (
+                      <div key={index} className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-zinc-800">{item.product || "Nama produk"}</p>
+                          <p className="text-[10px] text-zinc-400">{item.size || "Size"} · {item.color || "Warna"}</p>
+                        </div>
+                        <span className="shrink-0 font-semibold text-zinc-900">{item.quantity || 0} pcs</span>
+                      </div>
+                    ))}
                   </div>
 
                   <p className="mt-3 rounded-lg bg-[#FAF8F3] px-2.5 py-2 text-[10px] leading-relaxed text-zinc-500">
-                    Total belum termasuk ongkir. DP, ongkir, dan instruksi
-                    pembayaran dikonfirmasi pemilik lewat chat.
+                    Total harga, DP, ongkir, dan instruksi pembayaran akan dikonfirmasi pemilik lewat chat.
                   </p>
 
                   {serverMessage && (
@@ -955,7 +697,7 @@ export function BatchOrderForm({
 
                   <button
                     type="submit"
-                    disabled={submitting || processingProof}
+                    disabled={submitting}
                     className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {submitting ? (
@@ -967,14 +709,6 @@ export function BatchOrderForm({
                       </>
                     )}
                   </button>
-
-                  <Link
-                    href="/form"
-                    className="mt-2.5 flex items-center justify-center gap-1 text-[10px] font-semibold text-zinc-400 transition hover:text-forest"
-                  >
-                    Pesan di luar batch ini? Buka form umum
-                    <ChevronRightIcon className="h-3 w-3" />
-                  </Link>
                 </div>
               </aside>
             </form>

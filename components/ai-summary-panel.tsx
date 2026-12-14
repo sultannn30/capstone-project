@@ -1,0 +1,136 @@
+"use client";
+
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { ChatIcon, RefreshIcon, SparklesIcon } from "./icons";
+import {
+  computeAiSummary,
+  readCachedSummary,
+  summaryCacheKey,
+  writeCachedSummary,
+  type AiSummary,
+  type DashboardRangeKey,
+} from "@/lib/ai";
+import { openAssistant } from "@/lib/ai-assistant";
+import { formatDateTime } from "@/lib/format";
+import type { Order } from "@/lib/types";
+
+type AiSummaryPanelProps = {
+  orders: Order[];
+  rangeKey: DashboardRangeKey;
+};
+
+const emptySubscribe = () => () => {};
+
+/** Bernilai false saat SSR/hidrasi, true setelah klien aktif. */
+function useIsClient(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+export function AiSummaryPanel({ orders, rangeKey }: AiSummaryPanelProps) {
+  const isClient = useIsClient();
+  const cacheKey = summaryCacheKey(rangeKey, orders);
+  const [override, setOverride] = useState<{
+    key: string;
+    summary: AiSummary;
+  } | null>(null);
+
+  // Cache lokal dipakai lebih dulu agar berpindah menu tidak menghitung ulang.
+  const summary = useMemo(() => {
+    if (override && override.key === cacheKey) return override.summary;
+    if (!isClient) return null;
+    return readCachedSummary(cacheKey) ?? computeAiSummary(orders);
+  }, [override, cacheKey, isClient, orders]);
+
+  useEffect(() => {
+    if (summary) writeCachedSummary(cacheKey, summary);
+  }, [cacheKey, summary]);
+
+  function refresh() {
+    const next = computeAiSummary(orders);
+    writeCachedSummary(cacheKey, next);
+    setOverride({ key: cacheKey, summary: next });
+  }
+
+  return (
+    <section className="rounded-2xl border border-forest-olive/25 bg-forest-olive/10 p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-start gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-forest-olive text-white">
+            <SparklesIcon className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-forest">
+              Ringkasan Analitik AI
+            </h2>
+            <p className="mt-0.5 text-[10px] text-zinc-500">
+              Dihitung otomatis dari data dashboard aktif — tanpa perlu
+              menulis pertanyaan.
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={refresh}
+            aria-label="Refresh analisis"
+            title="Refresh analisis"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-forest-olive/25 bg-white px-2.5 text-[10px] font-semibold text-forest-olive transition hover:bg-white/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-olive/40"
+          >
+            <RefreshIcon className="h-3.5 w-3.5" />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={openAssistant}
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-forest-olive px-3 text-[10px] font-semibold text-white transition hover:bg-forest-olive/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-olive/40"
+          >
+            <ChatIcon className="h-3.5 w-3.5" />
+            Perdalam di chat
+          </button>
+        </div>
+      </div>
+
+      {summary ? (
+        <>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+            {summary.items.map((item) => (
+              <li
+                key={item.point}
+                className="rounded-xl border border-zinc-200/80 bg-white px-3 py-2.5"
+              >
+                <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-forest-olive">
+                  {item.point}
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-zinc-600">
+                  {item.detail}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-[10px] text-zinc-500">
+            Terakhir diperbarui {formatDateTime(summary.generatedAt)} WIB •
+            Cache lokal aktif: tidak memanggil API berulang saat berpindah menu.
+          </p>
+        </>
+      ) : (
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          {[0, 1, 2].map((index) => (
+            <div
+              key={index}
+              className="h-16 animate-pulse rounded-xl border border-zinc-200/80 bg-white"
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
