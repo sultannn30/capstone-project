@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BatchManager } from "@/components/batch-manager";
+import { BatchManager } from "@/features/batches/components/batch-manager";
 
 export const metadata: Metadata = {
   title: "Batch & Form Custom | KriyaTrack",

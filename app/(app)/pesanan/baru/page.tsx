@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CreateOrderForm } from "@/components/create-order-form";
+import { CreateOrderForm } from "@/features/orders/components/create-order-form";
 
 export const metadata: Metadata = {
   title: "Input Pesanan | KriyaTrack",

@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { parseBatchInput } from "@/lib/batch";
+import { parseBatchInput } from "@/features/batches/lib/batch";
 import {
   deleteBatch,
   getBatchById,
   getBatchBySlug,
   updateBatch,
-} from "@/lib/server/batches";
-import { isValidSession, SESSION_COOKIE } from "@/lib/session";
+} from "@/features/batches/server/batches";
+import { isValidSession, SESSION_COOKIE } from "@/features/auth/lib/session";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 

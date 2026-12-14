@@ -2,7 +2,7 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #263a50;
 }
 
 @theme inline {
@@ -13,11 +13,11 @@
 }
 
 @theme {
-  --color-forest: #1b3626;
-  --color-forest-700: #234a33;
-  --color-forest-olive: #3e5c4a;
-  --color-cream: #faf3e6;
-  --color-terracotta: #d97746;
+  --color-forest: #263a50;
+  --color-forest-700: #1e2e40;
+  --color-forest-olive: #526b78;
+  --color-cream: #f4f0e8;
+  --color-terracotta: #d6b978;
 }
 
 body {
@@ -27,6 +27,6 @@ body {
 }
 
 ::selection {
-  background: #faf3e6;
-  color: #1b3626;
+  background: #f4f0e8;
+  color: #263a50;
 }

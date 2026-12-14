@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PengaturanView } from "@/components/pengaturan-view";
+import { PengaturanView } from "@/features/settings/components/pengaturan-view";
 
 export const metadata: Metadata = {
   title: "Pengaturan | KriyaTrack",

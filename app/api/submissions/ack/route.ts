@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isValidSession, SESSION_COOKIE } from "@/lib/session";
-import { acknowledgeSubmissions } from "@/lib/server/submissions";
+import { isValidSession, SESSION_COOKIE } from "@/features/auth/lib/session";
+import { acknowledgeSubmissions } from "@/features/public-form/server/submissions";
 
 /** Menandai pengajuan sudah diimpor agar tidak ditarik ulang oleh dashboard. */
 export async function POST(request: NextRequest) {

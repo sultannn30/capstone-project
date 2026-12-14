@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { UnifiedPublicForm } from "@/components/unified-public-form";
+import { UnifiedPublicForm } from "@/features/public-form/components/unified-public-form";
 
 export const metadata: Metadata = {
   title: "Formulir Pesanan | chiessewby",

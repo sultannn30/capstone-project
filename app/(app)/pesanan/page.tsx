@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { OrdersListView } from "@/components/orders-list-view";
+import { OrdersListView } from "@/features/orders/components/orders-list-view";
 
 export const metadata: Metadata = {
   title: "Pesanan PO | KriyaTrack",

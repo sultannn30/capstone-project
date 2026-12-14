@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { HistoryListView } from "@/components/history-list-view";
+import { HistoryListView } from "@/features/orders/components/history-list-view";
 
 export const metadata: Metadata = {
   title: "Riwayat Pesanan | KriyaTrack",

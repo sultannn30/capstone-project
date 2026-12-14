@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { parseBatchInput } from "@/lib/batch";
-import { createBatch, getBatchBySlug, listBatches } from "@/lib/server/batches";
-import { isValidSession, SESSION_COOKIE } from "@/lib/session";
+import { parseBatchInput } from "@/features/batches/lib/batch";
+import { createBatch, getBatchBySlug, listBatches } from "@/features/batches/server/batches";
+import { isValidSession, SESSION_COOKIE } from "@/features/auth/lib/session";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 

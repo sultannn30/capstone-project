@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { DashboardPreview } from "./components/DashboardPreview";
-import { LoginForm } from "./components/LoginForm";
+import { DashboardPreview } from "@/features/auth/components/DashboardPreview";
+import { LoginForm } from "@/features/auth/components/LoginForm";
 
 export const metadata: Metadata = {
   title: "Masuk | chiessewby",

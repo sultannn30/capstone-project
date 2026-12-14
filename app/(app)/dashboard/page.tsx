@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DashboardView } from "@/components/dashboard-view";
+import { DashboardView } from "@/features/dashboard/components/dashboard-view";
 
 export const metadata: Metadata = {
   title: "Dashboard | KriyaTrack",

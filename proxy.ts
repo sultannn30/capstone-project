@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isValidSession, SESSION_COOKIE } from "@/lib/session";
+import { isValidSession, SESSION_COOKIE } from "@/features/auth/lib/session";
 
 export function proxy(request: NextRequest) {
   if (isValidSession(request.cookies.get(SESSION_COOKIE)?.value)) {

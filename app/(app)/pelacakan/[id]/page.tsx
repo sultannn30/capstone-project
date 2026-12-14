@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { OrderDetailView } from "@/components/order-detail-view";
+import { OrderDetailView } from "@/features/orders/components/order-detail-view";
 
 export const instant = false;
 

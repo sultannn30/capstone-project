@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AlertCenterView } from "@/components/alert-center-view";
+import { AlertCenterView } from "@/features/alerts/components/alert-center-view";
 
 export const metadata: Metadata = {
   title: "Alert | KriyaTrack",
