@@ -14,7 +14,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "KriyaTrack  Manajemen Pre-Order",
+  title: "KriyaTrack — Manajemen Pre-Order",
   description:
     "Sistem manajemen data pesanan dan pelacakan Pre-Order (PO) berbasis web untuk UMKM chiessewby.",
 };

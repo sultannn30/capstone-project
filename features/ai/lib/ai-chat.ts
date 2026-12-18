@@ -9,13 +9,10 @@ import { isCompletedOrder, remainingBalance } from "@/features/orders/lib/orders
 import { getOwnerProfile } from "@/features/auth/lib/owner";
 import type { Order } from "@/shared/types";
 
-export const OPENROUTER_MODELS = [
-  "openai/gpt-4o-mini",
-  "anthropic/claude-3.5-sonnet",
-  "google/gemini-2.0-flash",
-];
-
 export const CHAT_STORAGE_KEY = "kriyatrack.ai.chat.v1";
+
+/** Model default backend (dipakai sebagai fallback sebelum health /api/v1/health menjawab). */
+export const DEFAULT_AI_MODEL = "z-ai/glm-5.3:free";
 
 export type AiMessage = {
   id: string;
@@ -179,12 +176,12 @@ export function generateReply(raw: string, ctx: AiChatContext): string {
       return "Tidak ada tagihan jatuh tempo pada data saat ini.";
     }
     lines.push(
-      `â€¢ ${formatCurrency(ctx.outstanding)} dari total sisa tagihan belum lunas.`,
+      `• ${formatCurrency(ctx.outstanding)} dari total sisa tagihan belum lunas.`,
     );
     const due = computeDueInvoices(ctx.orders, Date.now()).slice(0, 3);
     for (const item of due) {
       lines.push(
-        `â€¢ ${item.order.customerName} â€” ${item.order.code}: sisa ${formatCurrency(item.remaining)} (menunggu ${item.days} hari).`,
+        `• ${item.order.customerName} — ${item.order.code}: sisa ${formatCurrency(item.remaining)} (menunggu ${item.days} hari).`,
       );
     }
     return lines.join("\n");
@@ -193,14 +190,14 @@ export function generateReply(raw: string, ctx: AiChatContext): string {
   if (/(produksi|antrean|prioritas|kapan|siap kirim)/.test(q)) {
     const focus =
       ctx.summary.items[1]?.detail ?? "Belum ada pesanan menunggu produksi.";
-    lines.push(`â€¢ ${focus}`);
+    lines.push(`• ${focus}`);
     return lines.join("\n");
   }
 
   if (/(omzet|revenue|proyeksi|tren|penjualan|laris)/.test(q)) {
-    lines.push(`â€¢ Omzet total: ${formatCurrency(totalOrderValue(ctx.orders))}`);
+    lines.push(`• Omzet total: ${formatCurrency(totalOrderValue(ctx.orders))}`);
     lines.push(
-      `â€¢ Pesanan: ${ctx.activeCount} aktif â€¢ ${ctx.completedCount} selesai`,
+      `• Pesanan: ${ctx.activeCount} aktif • ${ctx.completedCount} selesai`,
     );
     return lines.join("\n");
   }
@@ -232,43 +229,43 @@ export function generateReply(raw: string, ctx: AiChatContext): string {
 
     const units = customOrders.reduce((sum, order) => sum + order.quantity, 0);
     lines.push(
-      `â€¢ Kuota terisi: ${customOrders.length} pesanan custom (${units} pcs) dari ${batches.size} batch.`,
+      `• Kuota terisi: ${customOrders.length} pesanan custom (${units} pcs) dari ${batches.size} batch.`,
     );
     const newest = [...batches.values()].sort((a, b) =>
       a.latest < b.latest ? 1 : -1,
     )[0];
     if (newest) {
       lines.push(
-        `â€¢ Periode terbaru: ${newest.title} â€” ${newest.count} pesanan, ${newest.units} pcs (aktivitas terakhir ${newest.latest.slice(0, 10)}).`,
+        `• Periode terbaru: ${newest.title} — ${newest.count} pesanan, ${newest.units} pcs (aktivitas terakhir ${newest.latest.slice(0, 10)}).`,
       );
     } else {
-      lines.push("â€¢ Belum ada pesanan dari form batch custom.");
+      lines.push("• Belum ada pesanan dari form batch custom.");
     }
     lines.push(
-      `â€¢ Pesanan reguler: ${ctx.orders.length - customOrders.length} pesanan.`,
+      `• Pesanan reguler: ${ctx.orders.length - customOrders.length} pesanan.`,
     );
     if (/(periode|tenggat)/.test(q)) {
       lines.push(
-        "â€¢ Periode buka/tutup dan tenggat diatur pada kartu batch di menu Form & Batch.",
+        "• Periode buka/tutup dan tenggat diatur pada kartu batch di menu Form & Batch.",
       );
     }
     return lines.join("\n");
   }
 
   if (/(rentang|range|7 hari|30 hari|90 hari)/.test(q)) {
-    lines.push("â€¢ Sesi aktif: semua pesanan");
+    lines.push("• Sesi aktif: semua pesanan");
     lines.push(
-      "â€¢ 7 hari / 30 hari / 90 hari: hanya pesanan terbaru dalam rentang tersebut",
+      "• 7 hari / 30 hari / 90 hari: hanya pesanan terbaru dalam rentang tersebut",
     );
     return lines.join("\n");
   }
 
   if (/(status|progres|hambat)/.test(q)) {
     lines.push(
-      `â€¢ ${ctx.activeCount} pesanan masih aktif dan perlu dipantau progresnya.`,
+      `• ${ctx.activeCount} pesanan masih aktif dan perlu dipantau progresnya.`,
     );
     lines.push(
-      `â€¢ ${ctx.summary.items[1]?.detail ?? "Belum ada antrean produksi."}`,
+      `• ${ctx.summary.items[1]?.detail ?? "Belum ada antrean produksi."}`,
     );
     return lines.join("\n");
   }
@@ -276,24 +273,24 @@ export function generateReply(raw: string, ctx: AiChatContext): string {
   if (/(ditindaklanjuti|perlu.*perhatian|prioritas hari ini)/.test(q)) {
     for (const item of computeDueInvoices(ctx.orders, Date.now()).slice(0, 2)) {
       lines.push(
-        `â€¢ Tagihan: ${item.order.customerName} â€” sisa ${formatCurrency(item.remaining)} (${item.days} hari).`,
+        `• Tagihan: ${item.order.customerName} — sisa ${formatCurrency(item.remaining)} (${item.days} hari).`,
       );
     }
     lines.push(
-      `â€¢ ${ctx.summary.items[1]?.detail ?? "Belum ada antrean produksi."}`,
+      `• ${ctx.summary.items[1]?.detail ?? "Belum ada antrean produksi."}`,
     );
     return lines.join("\n");
   }
 
   if (/(profil|pemilik|akun|pengaturan|bahasa|keluar|logout)/.test(q)) {
     lines.push(
-      `â€¢ Pemilik akun: ${getOwnerProfile().name} (${getOwnerProfile().email}) â€” ${getOwnerProfile().role} ${getOwnerProfile().business}.`,
+      `• Pemilik akun: ${getOwnerProfile().name} (${getOwnerProfile().email}) — ${getOwnerProfile().role} ${getOwnerProfile().business}.`,
     );
     lines.push(
-      "â€¢ Menu Pengaturan memuat profil pemilik, manajemen akun, dan konfigurasi sistem.",
+      "• Menu Pengaturan memuat profil pemilik, manajemen akun, dan konfigurasi sistem.",
     );
     lines.push(
-      "â€¢ Bahasa diubah lewat tombol ID/EN; keluar akun lewat tombol logout.",
+      "• Bahasa diubah lewat tombol ID/EN; keluar akun lewat tombol logout.",
     );
     return lines.join("\n");
   }
@@ -303,7 +300,7 @@ export function generateReply(raw: string, ctx: AiChatContext): string {
   }
 
   for (const item of ctx.summary.items) {
-    lines.push(`â€¢ ${item.point}: ${item.detail}`);
+    lines.push(`• ${item.point}: ${item.detail}`);
   }
   return lines.join("\n");
 }

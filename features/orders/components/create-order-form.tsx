@@ -57,11 +57,15 @@ function validate(
 ): OrderFormErrors {
   const errors: OrderFormErrors = {};
 
-  if (!values.customerName.trim()) {
-    errors.customerName = "Nama pelanggan wajib diisi.";
+  const name = values.customerName.trim();
+  if (name.length < 2) {
+    errors.customerName = "Nama pelanggan minimal 2 karakter.";
   }
-  if (!values.contact.trim()) {
+  const contact = values.contact.trim();
+  if (!contact) {
     errors.contact = "Kontak pelanggan wajib diisi.";
+  } else if (contact.length < 5) {
+    errors.contact = "Kontak pelanggan minimal 5 karakter.";
   }
   if (values.notes.length > 500) {
     errors.notes = "Catatan maksimal 500 karakter.";
@@ -87,6 +91,7 @@ export function CreateOrderForm() {
   const [errors, setErrors] = useState<OrderFormErrors>({});
   const [batches, setBatches] = useState<OrderBatch[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const activeBatch = batches.find((batch) => batch.status === "open") ?? null;
@@ -179,10 +184,12 @@ export function CreateOrderForm() {
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+    if (submitting) return;
     const nextErrors = validate(form, options);
     setErrors(nextErrors);
+    setSubmitError(null);
 
     const firstInvalid = Object.keys(nextErrors)[0];
     if (firstInvalid) {
@@ -203,7 +210,10 @@ export function CreateOrderForm() {
         color: item.color.trim(),
         variant: orderItemVariant(item),
         quantity,
-        unitPrice: option?.price ?? 0,
+        unitPrice:
+          option?.price && option.price > 0
+            ? option.price
+            : Math.max(0, Math.round(Number(item.unitPrice || 0))),
         dp: 0,
         // Alamat sudah masuk ke catatan; kolom lama tetap diisi.
         shippingAddress: notes,
@@ -220,8 +230,17 @@ export function CreateOrderForm() {
     });
 
     setSubmitting(true);
-    for (const payload of payloads) {
-      addOrder(payload);
+    for (const [index, payload] of payloads.entries()) {
+      const result = await addOrder(payload);
+      if (!result.ok) {
+        setSubmitting(false);
+        setSubmitError(
+          `Item ${index + 1} gagal disimpan ke server: ${result.message}${
+            index > 0 ? ` (${index} item sebelumnya sudah tersimpan.)` : ""
+          }`,
+        );
+        return;
+      }
     }
     router.push("/pesanan");
   }
@@ -232,7 +251,7 @@ export function CreateOrderForm() {
 
       <Link
         href="/pesanan"
-        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 transition hover:text-forest"
+        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 transition hover:text-forest dark:hover:text-white"
       >
         <ArrowLeftIcon className="h-3.5 w-3.5" />
         Kembali ke Pesanan PO
@@ -243,10 +262,10 @@ export function CreateOrderForm() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
             Menu Input Pesanan
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest dark:text-zinc-100 sm:text-[28px]">
             Tambah Pesanan PO
           </h1>
-          <p className="mt-1 max-w-xl text-sm text-zinc-500">
+          <p className="mt-1 max-w-xl text-sm text-zinc-500 dark:text-zinc-400">
             Isi identitas sekali, lalu tambahkan item. Setiap kartu memakai empat
             field yang sama dengan form publik dan menjadi satu PO terpisah.
           </p>
@@ -255,16 +274,16 @@ export function CreateOrderForm() {
 
       <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-dashed border-forest/25 bg-white/70 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
         <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cream text-forest">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cream dark:bg-[#243241] text-forest dark:text-zinc-100">
             <ExternalLinkIcon className="h-4 w-4" />
           </span>
           <div>
-            <p className="text-xs font-semibold text-forest">
+            <p className="text-xs font-semibold text-forest dark:text-zinc-100">
               Form publik untuk pelanggan
             </p>
-            <p className="mt-0.5 max-w-lg text-[11px] leading-relaxed text-zinc-500">
+            <p className="mt-0.5 max-w-lg text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
               Bagikan link{" "}
-              <code className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[10px] text-forest">
+              <code className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 font-mono text-[10px] text-forest dark:text-zinc-100">
                 /form
               </code>
               . Struktur field-nya identik dengan form ini, including kartu item
@@ -276,7 +295,7 @@ export function CreateOrderForm() {
           <button
             type="button"
             onClick={copyPublicLink}
-            className="inline-flex h-9 items-center justify-center rounded-lg bg-forest px-3 text-[11px] font-semibold text-white transition hover:bg-forest-700"
+            className="inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3 text-[11px] font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580]"
           >
             {copied ? "Tersalin" : "Salin link"}
           </button>
@@ -284,7 +303,7 @@ export function CreateOrderForm() {
             href="/form"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
           >
             Buka form
             <ExternalLinkIcon className="h-3 w-3" />
@@ -298,7 +317,7 @@ export function CreateOrderForm() {
         className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start"
       >
         <div className="space-y-4">
-          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+          <section className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
             <SectionTitle step="01" title="Data pelanggan" />
             <div className="grid gap-3.5 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -348,16 +367,16 @@ export function CreateOrderForm() {
                   onChange={(event) => update("notes", event.target.value)}
                   placeholder="Alamat lengkap, permintaan khusus, atau tenggat"
                   rows={2}
-                  className="min-h-[40px] w-full resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+                  className="min-h-[40px] w-full resize-y rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
                 />
                 <FieldError id="notes-error" message={errors.notes} />
               </div>
             </div>
           </section>
 
-          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+          <section className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
             <SectionTitle step="02" title="Item pesanan" />
-            <p className="-mt-2 mb-3 text-[10px] leading-relaxed text-zinc-400">
+            <p className="-mt-2 mb-3 text-[10px] leading-relaxed text-zinc-400 dark:text-zinc-500">
               Empat field per item. Opsi mengikuti batch aktif bila ada, jika
               tidak maka memakai katalog.
             </p>
@@ -385,7 +404,7 @@ export function CreateOrderForm() {
                 label="Tambah Item"
               />
               {form.items.length >= MAX_ORDER_ITEMS && (
-                <p className="mt-1.5 text-center text-[10px] text-zinc-400">
+                <p className="mt-1.5 text-center text-[10px] text-zinc-400 dark:text-zinc-500">
                   Maksimal {MAX_ORDER_ITEMS} item per pengajuan.
                 </p>
               )}
@@ -394,12 +413,12 @@ export function CreateOrderForm() {
         </div>
 
         <aside className="lg:sticky lg:top-6">
-          <div className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+          <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cream text-forest">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cream dark:bg-[#243241] text-forest dark:text-zinc-100">
                 <WalletIcon className="h-4 w-4" />
               </span>
-              <h2 className="text-sm font-semibold text-forest">
+              <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
                 Ringkasan pesanan
               </h2>
             </div>
@@ -408,41 +427,50 @@ export function CreateOrderForm() {
               {form.items.map((item, index) => (
                 <div
                   key={index}
-                  className="flex items-start justify-between gap-3 border-b border-dashed border-zinc-100 pb-2 last:border-0"
+                  className="flex items-start justify-between gap-3 border-b border-dashed border-zinc-100 dark:border-zinc-800 pb-2 last:border-0"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-zinc-800">
+                    <p className="truncate font-semibold text-zinc-800 dark:text-zinc-200">
                       {item.product || `Item ${index + 1}`}
                     </p>
-                    <p className="text-[10px] text-zinc-400">
-                      {item.size || "Size"} Â· {item.color || "Warna"} Â·{" "}
+                    <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
+                      {item.size || "Size"} · {item.color || "Warna"} ·{" "}
                       {item.quantity || 0} pcs
                     </p>
                   </div>
-                  <span className="shrink-0 font-semibold text-zinc-900">{item.quantity || 0} pcs</span>
+                  <span className="shrink-0 font-semibold text-zinc-900 dark:text-zinc-100">{item.quantity || 0} pcs</span>
                 </div>
               ))}
-              <p className="text-[10px] text-zinc-400">
+              <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
                 {form.items.length} PO akan dibuat setelah disimpan.
               </p>
             </div>
 
-            <p className="mt-3 rounded-lg bg-[#F4F0E8/70] px-2.5 py-2 text-[10px] leading-relaxed text-zinc-500">
+            <p className="mt-3 rounded-lg bg-[#F4F0E8/70] dark:bg-[#1d2833]/70 px-2.5 py-2 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">
               Status awal setiap pesanan adalah{" "}
-              <strong className="text-zinc-700">DP</strong> dengan nominal Rp 0.
+              <strong className="text-zinc-700 dark:text-zinc-300">DP</strong> dengan nominal Rp 0.
               Pemilik bisa mencatat DP lewat tabel Pesanan PO setelah disimpan.
             </p>
 
             {Object.keys(errors).length > 0 && (
-              <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-[10px] font-medium text-red-700">
+              <p className="mt-3 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 px-2.5 py-2 text-[10px] font-medium text-red-700 dark:text-red-300">
                 Periksa kembali kolom bertanda merah sebelum menyimpan.
+              </p>
+            )}
+
+            {submitError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 px-2.5 py-2 text-[10px] font-medium leading-relaxed text-red-700 dark:text-red-300"
+              >
+                {submitError}
               </p>
             )}
 
             <button
               type="submit"
               disabled={submitting}
-              className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-forest dark:bg-[#3d566b] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 dark:hover:bg-[#4a6580] focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? (
                 "Menyimpan..."
@@ -455,7 +483,7 @@ export function CreateOrderForm() {
             </button>
             <Link
               href="/pesanan"
-              className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-xl border border-zinc-200 text-xs font-semibold text-zinc-600 transition hover:bg-zinc-50"
+              className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-600 dark:text-zinc-400 transition hover:bg-zinc-50 dark:hover:bg-[#1d2833]"
             >
               Batal
             </Link>

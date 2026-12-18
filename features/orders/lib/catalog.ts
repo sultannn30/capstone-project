@@ -10,7 +10,7 @@ export type CatalogProduct = {
 };
 
 /**
- * Katalog dummy untuk form publik. Harga di sini menjadi sumber tunggal saat
+ * Katalog produk default untuk form publik. Harga di sini menjadi sumber saat
  * pelanggan memesan, sehingga server tidak perlu memercayai nominal dari klien.
  */
 export const CATALOG_PRODUCTS = [

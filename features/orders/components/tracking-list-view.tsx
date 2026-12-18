@@ -48,10 +48,10 @@ export function TrackingListView() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
             Menu Progres & Pelunasan
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest dark:text-zinc-100 sm:text-[28px]">
             Progres &amp; Pelunasan
           </h1>
-          <p className="mt-1 max-w-xl text-sm text-zinc-500">
+          <p className="mt-1 max-w-xl text-sm text-zinc-500 dark:text-zinc-400">
             Perbarui progres pesanan aktif secara berurutan, catat pelunasan,
             dan lihat riwayat perubahan status lengkap dengan waktunya.
           </p>
@@ -59,7 +59,7 @@ export function TrackingListView() {
         <div className="flex shrink-0 items-center gap-2 self-start">
           <Link
             href="/riwayat"
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
           >
             <HistoryIcon className="h-3.5 w-3.5" />
             Riwayat selesai ({completedCount})
@@ -71,11 +71,11 @@ export function TrackingListView() {
         {ACTIVE_STATUSES.map((status) => (
           <div
             key={status}
-            className="rounded-xl border border-zinc-200/80 bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(16,24,20,0.04)]"
+            className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 py-2.5 shadow-[0_1px_2px_rgba(16,24,20,0.04)]"
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] font-medium text-zinc-500">{status}</p>
-              <span className="font-mono text-sm font-bold text-forest">
+              <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">{status}</p>
+              <span className="font-mono text-sm font-bold text-forest dark:text-zinc-100">
                 {counts.get(status) ?? 0}
               </span>
             </div>
@@ -83,7 +83,7 @@ export function TrackingListView() {
         ))}
       </div>
 
-      <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-3 text-[11px] leading-relaxed text-amber-900">
+      <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-3 text-[11px] leading-relaxed text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
         <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
         <p>
           <strong className="font-semibold">Aturan pelunasan.</strong> Status{" "}
@@ -92,18 +92,18 @@ export function TrackingListView() {
         </p>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
-        <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3">
-          <h2 className="text-xs font-semibold text-forest">
+      <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
+        <div className="flex items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 px-4 py-3">
+          <h2 className="text-xs font-semibold text-forest dark:text-zinc-100">
             Pesanan aktif ({sorted.length})
           </h2>
-          <span className="text-[10px] text-zinc-400">
+          <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
             Klik pesanan untuk memperbarui status
           </span>
         </div>
 
         {sorted.length > 0 ? (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {sorted.map((order) => {
               const remaining = remainingBalance(order);
               const lastEntry = order.history[order.history.length - 1];
@@ -112,27 +112,27 @@ export function TrackingListView() {
                 <li key={order.id}>
                   <Link
                     href={`/pelacakan/${order.id}`}
-                    className="group flex flex-col gap-3 px-4 py-3.5 transition hover:bg-[#F4F0E8/70] focus:outline-none focus-visible:bg-[#F4F0E8/70] sm:flex-row sm:items-center"
+                    className="group flex flex-col gap-3 px-4 py-3.5 transition hover:bg-[#F4F0E8/70] dark:hover:bg-[#1d2833] focus:outline-none focus-visible:bg-[#F4F0E8/70] dark:focus-visible:bg-[#1d2833] sm:flex-row sm:items-center"
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream text-[11px] font-bold text-forest">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream dark:bg-[#243241] text-[11px] font-bold text-forest dark:text-zinc-100">
                       {initials(order.customerName)}
                     </span>
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-semibold text-zinc-900">
+                        <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                           {order.customerName}
                         </p>
-                        <span className="hidden shrink-0 font-mono text-[10px] text-zinc-400 sm:inline">
+                        <span className="hidden shrink-0 font-mono text-[10px] text-zinc-400 dark:text-zinc-500 sm:inline">
                           {order.code}
                         </span>
                       </div>
-                      <p className="truncate text-[11px] text-zinc-500">
+                      <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                         {order.product}
                         {order.variant ? ` • ${order.variant}` : ""}
                       </p>
                       {lastEntry && (
-                        <p className="mt-0.5 text-[10px] text-zinc-400">
+                        <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
                           Diperbarui {formatDateTime(lastEntry.at)} WIB
                         </p>
                       )}
@@ -141,20 +141,20 @@ export function TrackingListView() {
                     <div className="flex items-center justify-between gap-4 sm:justify-end">
                       <StatusPill status={order.status} />
                       <div className="text-right">
-                        <p className="text-[9px] font-medium uppercase tracking-wide text-zinc-400">
+                        <p className="text-[9px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
                           Sisa
                         </p>
                         <p
                           className={`text-xs font-semibold ${
                             remaining === 0
-                              ? "text-emerald-700"
+                              ? "text-emerald-700 dark:text-emerald-300"
                               : "text-terracotta"
                           }`}
                         >
                           {formatCurrency(remaining)}
                         </p>
                       </div>
-                      <ChevronRightIcon className="h-4 w-4 shrink-0 text-zinc-300 transition group-hover:text-forest" />
+                      <ChevronRightIcon className="h-4 w-4 shrink-0 text-zinc-300 dark:text-zinc-600 transition group-hover:text-forest dark:group-hover:text-white" />
                     </div>
                   </Link>
                 </li>
@@ -163,15 +163,15 @@ export function TrackingListView() {
           </ul>
         ) : (
           <div className="px-6 py-14 text-center">
-            <p className="text-sm font-semibold text-zinc-800">
+            <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
               Belum ada pesanan untuk dilacak
             </p>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
               Tambahkan pesanan PO terlebih dahulu melalui menu Input Pesanan.
             </p>
             <Link
               href="/pesanan/baru"
-              className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-forest px-3.5 text-xs font-semibold text-white transition hover:bg-forest-700"
+              className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-xs font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580]"
             >
               Tambah PO sekarang
             </Link>

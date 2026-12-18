@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isValidSession, SESSION_COOKIE } from "@/features/auth/lib/session";
+import { isValidSession } from "@/features/auth/lib/session";
 
 export function proxy(request: NextRequest) {
-  if (isValidSession(request.cookies.get(SESSION_COOKIE)?.value)) {
+  if (isValidSession(request.cookies)) {
     return NextResponse.next();
   }
 
@@ -21,5 +21,6 @@ export const config = {
     "/riwayat/:path*",
     "/alert/:path*",
     "/pengaturan/:path*",
+    "/prediksi/:path*",
   ],
 };

@@ -14,8 +14,8 @@ import { buildOrderAlerts } from "@/features/alerts/lib/alerts";
 import { setLocale, tr, useLocale, type Locale } from "@/shared/lib/i18n";
 import { toggleTheme, useTheme } from "@/shared/lib/theme";
 import { isCompletedOrder } from "@/features/orders/lib/orders";
-import { getOwnerProfile } from "@/features/auth/lib/owner";
-import { endSession } from "@/features/auth/lib/session";
+import { DEFAULT_OWNER_PROFILE, getOwnerProfile } from "@/features/auth/lib/owner";
+import { endSession, getSessionIdentity } from "@/features/auth/lib/session";
 import {
   getSidebarServerSnapshot,
   getSidebarSnapshot,
@@ -25,7 +25,6 @@ import {
 import {
   AlertIcon,
   BellIcon,
-  CheckIcon,
   ClipboardListIcon,
   CloseIcon,
   HomeIcon,
@@ -40,6 +39,23 @@ import {
 import { useOrders } from "@/features/orders/components/orders-provider";
 
 type NavBadge = "orders" | "alerts";
+
+let cachedOwnerIdentity: string | null = null;
+let cachedOwnerProfile = DEFAULT_OWNER_PROFILE;
+
+/** Snapshot stabil agar useSyncExternalStore tidak memicu render berulang. */
+function getOwnerProfileSnapshot() {
+  const identity = getSessionIdentity();
+  if (identity !== cachedOwnerIdentity) {
+    cachedOwnerIdentity = identity;
+    cachedOwnerProfile = getOwnerProfile(identity);
+  }
+  return cachedOwnerProfile;
+}
+
+function subscribeOwnerProfile() {
+  return () => {};
+}
 
 type NavItem = {
   href: string;
@@ -86,6 +102,15 @@ const NAV_ITEMS: NavItem[] = [
       pathname.startsWith("/batch") || pathname === "/form",
   },
   {
+    href: "/prediksi",
+    label: "Prediksi",
+    labelEn: "Forecast",
+    hint: "Analitik & prediksi",
+    hintEn: "Analytics & forecast",
+    icon: SparklesIcon,
+    isActive: (pathname) => pathname.startsWith("/prediksi"),
+  },
+  {
     href: "/pengaturan",
     label: "Pengaturan",
     labelEn: "Settings",
@@ -117,7 +142,11 @@ function SidebarContent({
   onLogout,
   onToggleCollapsed,
 }: SidebarContentProps) {
-  const owner = getOwnerProfile();
+  const owner = useSyncExternalStore(
+    subscribeOwnerProfile,
+    getOwnerProfileSnapshot,
+    () => DEFAULT_OWNER_PROFILE,
+  );
 
   function badgeValue(kind?: NavBadge): number {
     if (kind === "orders") return activeOrdersCount;
@@ -136,14 +165,14 @@ function SidebarContent({
           href="/dashboard"
           onClick={onNavigate}
           title={collapsed ? "KriyaTrack" : undefined}
-          aria-label={collapsed ? "KriyaTrack â€” Dashboard" : undefined}
+          aria-label={collapsed ? "KriyaTrack — Dashboard" : undefined}
           className={`flex min-w-0 items-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60 ${
             collapsed ? "justify-center gap-0" : "gap-3"
           }`}
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/90 p-0.5 ring-1 ring-white/20">
             <Image
-              src="/kriyatrack-k-logo.png"
+              src="/kriyatrack-k-logo-nobg.png"
               alt="KriyaTrack"
               width={30}
               height={30}
@@ -348,8 +377,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const theme = useTheme();
   const {
     orders,
-    importNotice,
-    dismissImportNotice,
     storageWarning,
     dismissStorageWarning,
   } = useOrders();
@@ -368,7 +395,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const alerts = useMemo(() => buildOrderAlerts(orders), [orders]);
   const alertsCount = alerts.length;
-  const owner = getOwnerProfile();
 
   const activeNav = NAV_ITEMS.find((item) => item.isActive(pathname));
   const headerTitle = activeNav
@@ -465,9 +491,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-forest px-4 py-3 text-white print:hidden lg:hidden">
           <Link href="/dashboard" className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center">
+            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white/90 p-0.5 ring-1 ring-white/20">
               <Image
-                src="/kriyatrack-k-logo.png"
+                src="/kriyatrack-k-logo-nobg.png"
                 alt="KriyaTrack"
                 width={22}
                 height={22}
@@ -526,34 +552,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 bg-[#FAFAF8] dark:bg-[#111922]">
-          <div className="w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-            {importNotice ? (
-              <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[11px] text-emerald-900">
-                <CheckIcon className="h-4 w-4 shrink-0 text-emerald-600" />
-                <p className="flex-1">
-                  <strong className="font-semibold">
-                    {importNotice} pesanan baru
-                  </strong>{" "}
-                  dari form publik sudah ditambahkan ke tabel.
-                </p>
-                <Link
-                  href="/pesanan"
-                  onClick={dismissImportNotice}
-                  className="font-semibold text-emerald-800 underline-offset-2 hover:underline"
-                >
-                  Lihat tabel
-                </Link>
-                <button
-                  type="button"
-                  onClick={dismissImportNotice}
-                  aria-label="Tutup notifikasi pesanan baru"
-                  className="flex h-6 w-6 items-center justify-center rounded-md text-emerald-700 transition hover:bg-emerald-100"
-                >
-                  <CloseIcon className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ) : null}
+        <main className="flex min-w-0 flex-1 flex-col bg-[#FAFAF8] dark:bg-[#111922]">
+          <div className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             {storageWarning ? (
               <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11px] text-amber-900">
                 <AlertIcon className="h-4 w-4 shrink-0 text-amber-600" />
@@ -577,6 +577,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : null}
             {children}
           </div>
+          <footer className="border-t border-zinc-200/80 bg-white/60 px-4 py-3.5 dark:border-zinc-800 dark:bg-[#141c24]/60 sm:px-6 lg:px-8 print:hidden">
+            <div className="flex flex-col items-center justify-between gap-1 text-center text-[10px] text-zinc-500 dark:text-zinc-400 sm:flex-row sm:text-left">
+              <p>
+                © 2026 chiessewby •{" "}
+                <span className="font-semibold text-forest dark:text-zinc-200">
+                  KriyaTrack
+                </span>{" "}
+                — {tr(locale, "Manajemen Pre-Order", "Pre-Order Management")}
+              </p>
+              <p className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500">
+                <span className="h-1.5 w-1.5 rounded-full bg-terracotta" aria-hidden="true" />
+                {tr(locale, "Sistem internal", "Internal system")}
+              </p>
+            </div>
+          </footer>
         </main>
       </div>
 
@@ -634,7 +649,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                           <div className="min-w-0">
                             <p className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-100">{alert.title}</p>
                             <p className="mt-0.5 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">{alert.description}</p>
-                            <p className="mt-1 font-mono text-[9px] text-zinc-400 dark:text-zinc-500">{alert.orderCode} Â· {alert.customerName}</p>
+                            <p className="mt-1 font-mono text-[9px] text-zinc-400 dark:text-zinc-500">{alert.orderCode} · {alert.customerName}</p>
                           </div>
                         </div>
                       </Link>

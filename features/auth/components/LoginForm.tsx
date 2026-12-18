@@ -2,10 +2,28 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import {
+  AlertIcon,
+  CheckIcon,
+  MailIcon,
+} from "@/shared/components/icons";
 import { startSession } from "@/features/auth/lib/session";
 import { setLocale, tr, useLocale } from "@/shared/lib/i18n";
 import { toggleTheme, useTheme } from "@/shared/lib/theme";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type Feedback = {
+  type: "error" | "success";
+  message: string;
+};
 
 function SunIcon({ className }: { className?: string }) {
   return (
@@ -37,6 +55,24 @@ function EyeOffIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="4.5" y="10" width="15" height="10.5" rx="2.5" />
+      <path strokeLinecap="round" d="M8 10V7.5a4 4 0 118 0V10M12 14.2v2.3" />
+    </svg>
+  );
+}
+function ArrowRightIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+    </svg>
+  );
+}
+
+const INPUT_BASE =
+  "h-11 w-full rounded-xl border border-[#263A50]/12 bg-white/90 text-sm text-[#1f3044] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] outline-none transition placeholder:text-[#9aa8b5] focus:border-[#263A50]/45 focus:bg-white focus:ring-4 focus:ring-[#263A50]/10 disabled:cursor-wait disabled:opacity-70 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-100 dark:shadow-none dark:placeholder:text-zinc-500 dark:focus:border-[#D6B978]/50 dark:focus:bg-white/[0.09] dark:focus:ring-[#D6B978]/10";
 
 export function LoginForm() {
   const router = useRouter();
@@ -48,7 +84,20 @@ export function LoginForm() {
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: "error" | "success"; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const redirectTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
+
+  function clearFeedback() {
+    if (feedback) setFeedback(null);
+  }
 
   function handlePasswordKey(e: KeyboardEvent<HTMLInputElement>) {
     setCapsLockOn(e.getModifierState("CapsLock"));
@@ -56,94 +105,366 @@ export function LoginForm() {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (isLoading) return;
     setFeedback(null);
+
     const normalizedId = identifier.trim().toLowerCase();
     if (!normalizedId || !password) {
-      setFeedback({ type: "error", message: tr(locale, "Email/username dan password wajib diisi.", "Email/username and password are required.") });
+      setFeedback({
+        type: "error",
+        message: tr(locale, "Email dan password wajib diisi.", "Email and password are required."),
+      });
       return;
     }
+    if (!EMAIL_PATTERN.test(normalizedId)) {
+      setFeedback({
+        type: "error",
+        message: tr(locale, "Masukkan alamat email yang valid.", "Enter a valid email address."),
+      });
+      return;
+    }
+
     setIsLoading(true);
+    let succeeded = false;
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: normalizedId, password }),
+        body: JSON.stringify({ email: normalizedId, password, remember: rememberMe }),
       });
-      const data = (await res.json().catch(() => null)) as { ok: true; identity: string } | { ok: false; message?: string } | null;
+      const data = (await res.json().catch(() => null)) as
+        | { ok: true; identity: string }
+        | { ok: false; message?: string }
+        | null;
+
       if (!res.ok || !data || !data.ok) {
-        setFeedback({ type: "error", message: (data && !data.ok && data.message) || tr(locale, "Email/username atau password salah.", "Incorrect email/username or password.") });
+        setFeedback({
+          type: "error",
+          message:
+            (data && !data.ok && data.message) ||
+            tr(locale, "Email atau password salah.", "Incorrect email or password."),
+        });
         return;
       }
-      setFeedback({ type: "success", message: tr(locale, `Berhasil masuk sebagai ${data.identity}.`, `Signed in as ${data.identity}.`) });
+
       startSession(rememberMe, data.identity);
-      window.setTimeout(() => router.replace("/dashboard"), 450);
+      succeeded = true;
+      setFeedback({
+        type: "success",
+        message: tr(
+          locale,
+          `Berhasil masuk sebagai ${data.identity}. Mengalihkan ke dashboard...`,
+          `Signed in as ${data.identity}. Redirecting to dashboard...`,
+        ),
+      });
+      redirectTimerRef.current = window.setTimeout(() => {
+        router.replace("/dashboard");
+      }, 550);
     } catch {
-      setFeedback({ type: "error", message: tr(locale, "Tidak dapat terhubung ke server login.", "Unable to connect to login server.") });
+      setFeedback({
+        type: "error",
+        message: tr(
+          locale,
+          "Tidak dapat terhubung ke server login. Periksa koneksi lalu coba lagi.",
+          "Unable to connect to login server. Check your connection and try again.",
+        ),
+      });
     } finally {
-      setIsLoading(false);
+      if (!succeeded) setIsLoading(false);
     }
   }
 
   return (
-    <section className="flex flex-col justify-center bg-white px-6 py-10 transition-colors dark:bg-[#111922] sm:px-12">
-      <div className="mx-auto w-full max-w-[360px]">
-        <div className="mb-8 flex items-center justify-between gap-3">
-          <p className="text-[11px] font-medium tracking-wide text-zinc-400 dark:text-zinc-500">KriyaTrack</p>
+    <section className="relative isolate flex min-h-screen flex-col overflow-hidden bg-[#F7F3EC] px-5 py-5 transition-colors dark:bg-[#0B121A] sm:px-8 lg:px-12 xl:px-16">
+      {/* Latar dekoratif */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute -left-28 -top-32 h-[26rem] w-[26rem] rounded-full bg-[#D6B978]/30 blur-[92px] dark:bg-[#D6B978]/10" />
+        <div className="absolute -right-24 top-1/3 h-80 w-80 rounded-full bg-[#D9A7C0]/25 blur-[92px] dark:bg-[#C46F9E]/10" />
+        <div className="absolute -bottom-28 left-1/4 h-80 w-80 rounded-full bg-[#526B78]/15 blur-[92px] dark:bg-[#3f6385]/20" />
+        <div className="login-grid absolute inset-0" />
+        <div className="absolute right-10 top-24 h-36 w-36 rounded-full border border-[#263A50]/[0.06] dark:border-white/[0.05]" />
+      </div>
+
+      <div className="relative z-10 mx-auto flex w-full max-w-[460px] flex-1 flex-col">
+        {/* Top bar */}
+        <header className="login-rise flex items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-white shadow-[0_10px_25px_-12px_rgba(38,58,80,0.45)] ring-1 ring-[#263A50]/10 dark:bg-[#F4F0E8] dark:ring-white/15">
+              <Image
+                src="/kriyatrack-k-logo-nobg.png"
+                alt=""
+                width={30}
+                height={30}
+                priority
+                className="h-7 w-7 object-contain"
+              />
+            </span>
+            <span>
+              <span className="block text-[15px] font-extrabold tracking-tight text-[#263A50] dark:text-white">
+                KriyaTrack
+              </span>
+              <span className="block text-[8.5px] font-bold uppercase tracking-[0.2em] text-[#7a8b9b] dark:text-white/45">
+                by chiessewby
+              </span>
+            </span>
+          </div>
+
           <div className="flex items-center gap-2">
-            <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-700 dark:bg-[#18212b]" aria-label={tr(locale, "Pilih bahasa", "Language")}>
-              <button type="button" onClick={() => setLocale("id")} aria-pressed={locale === "id"} className={`rounded-md px-2 py-1 text-[10px] font-semibold transition ${locale === "id" ? "bg-white text-zinc-900 shadow-sm dark:bg-[#263A50] dark:text-white" : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"}`}>ID</button>
-              <button type="button" onClick={() => setLocale("en")} aria-pressed={locale === "en"} className={`rounded-md px-2 py-1 text-[10px] font-semibold transition ${locale === "en" ? "bg-white text-zinc-900 shadow-sm dark:bg-[#263A50] dark:text-white" : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"}`}>EN</button>
+            <div
+              className="inline-flex items-center rounded-xl border border-[#263A50]/10 bg-white/70 p-0.5 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/[0.06]"
+              role="group"
+              aria-label={tr(locale, "Pilih bahasa", "Choose language")}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  clearFeedback();
+                  setLocale("id");
+                }}
+                aria-pressed={locale === "id"}
+                className={`rounded-[9px] px-2.5 py-1.5 text-[10px] font-bold transition ${
+                  locale === "id"
+                    ? "bg-[#263A50] text-white shadow-sm dark:bg-[#D6B978] dark:text-[#1E2E40]"
+                    : "text-[#7a8b9b] hover:text-[#263A50] dark:text-zinc-400 dark:hover:text-white"
+                }`}
+              >
+                ID
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearFeedback();
+                  setLocale("en");
+                }}
+                aria-pressed={locale === "en"}
+                className={`rounded-[9px] px-2.5 py-1.5 text-[10px] font-bold transition ${
+                  locale === "en"
+                    ? "bg-[#263A50] text-white shadow-sm dark:bg-[#D6B978] dark:text-[#1E2E40]"
+                    : "text-[#7a8b9b] hover:text-[#263A50] dark:text-zinc-400 dark:hover:text-white"
+                }`}
+              >
+                EN
+              </button>
             </div>
-            <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? tr(locale, "Ganti ke mode terang", "Switch to light mode") : tr(locale, "Ganti ke mode gelap", "Switch to dark mode")} title={theme === "dark" ? tr(locale, "Mode terang", "Light mode") : tr(locale, "Mode gelap", "Dark mode")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-600 transition hover:bg-white hover:text-zinc-900 dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-300 dark:hover:bg-[#1f2b37] dark:hover:text-white">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={
+                theme === "dark"
+                  ? tr(locale, "Ganti ke mode terang", "Switch to light mode")
+                  : tr(locale, "Ganti ke mode gelap", "Switch to dark mode")
+              }
+              title={theme === "dark" ? tr(locale, "Mode terang", "Light mode") : tr(locale, "Mode gelap", "Dark mode")}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#263A50]/10 bg-white/70 text-[#526B78] shadow-sm backdrop-blur transition hover:border-[#263A50]/20 hover:bg-white hover:text-[#263A50] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#263A50]/25 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white dark:focus-visible:ring-[#D6B978]/40"
+            >
               {theme === "dark" ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
             </button>
           </div>
+        </header>
+
+        {/* Main content */}
+        <div className="flex flex-1 flex-col justify-center py-8">
+          <div className="login-rise" style={{ animationDelay: "60ms" }}>
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#263A50]/10 bg-white/65 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[#526B78] shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/[0.05] dark:text-[#D6B978]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#D6B978] shadow-[0_0_0_3px_rgba(214,185,120,0.22)]" />
+              {tr(locale, "Sistem internal chiessewby", "chiessewby internal system")}
+            </span>
+            <h1 className="mt-4 text-[30px] font-extrabold leading-[1.08] tracking-tight text-[#1F3044] dark:text-white sm:text-[34px]">
+              Selamat datang{" "}
+              <span className="bg-gradient-to-r from-[#263A50] via-[#526B78] to-[#B08A46] bg-clip-text text-transparent dark:from-[#F4F0E8] dark:via-[#E9D6A8] dark:to-[#D6B978]">
+                kembali.
+              </span>
+            </h1>
+            <p className="mt-2.5 max-w-[390px] text-[13px] leading-relaxed text-[#68798a] dark:text-zinc-400">
+              {tr(
+                locale,
+                "Masuk untuk mengelola pesanan, memantau pelunasan, dan melihat proyeksi penjualan chiessewby.",
+                "Sign in to manage orders, track payments, and view chiessewby sales forecasts.",
+              )}
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleSubmit}
+            className="login-rise mt-6 space-y-4 rounded-[22px] border border-white/80 bg-white/85 p-5 shadow-[0_30px_70px_-42px_rgba(38,58,80,0.55)] backdrop-blur-xl sm:p-6 dark:border-white/10 dark:bg-[#121c26]/80 dark:shadow-[0_30px_70px_-40px_rgba(0,0,0,0.8)]"
+            style={{ animationDelay: "110ms" }}
+            noValidate
+          >
+            <div>
+              <label
+                htmlFor="identifier"
+                className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-[#4e6072] dark:text-zinc-400"
+              >
+                {tr(locale, "Email", "Email")}
+              </label>
+              <div className="group relative">
+                <span className="pointer-events-none absolute inset-y-0 left-0 flex w-11 items-center justify-center text-[#8293a3] transition-colors group-focus-within:text-[#263A50] dark:text-zinc-500 dark:group-focus-within:text-[#D6B978]">
+                  <MailIcon className="h-[17px] w-[17px]" />
+                </span>
+                <input
+                  id="identifier"
+                  name="email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder={tr(locale, "nama@chiessewby.com", "name@chiessewby.com")}
+                  value={identifier}
+                  onChange={(e) => {
+                    setIdentifier(e.target.value);
+                    clearFeedback();
+                  }}
+                  disabled={isLoading}
+                  aria-describedby={feedback ? "login-feedback" : undefined}
+                  className={`${INPUT_BASE} pl-11 pr-3.5`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="password"
+                  className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#4e6072] dark:text-zinc-400"
+                >
+                  Password
+                </label>
+                {capsLockOn && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700 ring-1 ring-amber-200 dark:bg-amber-400/10 dark:text-amber-300 dark:ring-amber-400/20">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                    {tr(locale, "Caps Lock aktif", "Caps Lock is on")}
+                  </span>
+                )}
+              </div>
+              <div className="group relative">
+                <span className="pointer-events-none absolute inset-y-0 left-0 flex w-11 items-center justify-center text-[#8293a3] transition-colors group-focus-within:text-[#263A50] dark:text-zinc-500 dark:group-focus-within:text-[#D6B978]">
+                  <LockIcon className="h-[17px] w-[17px]" />
+                </span>
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder={tr(locale, "Masukkan password", "Enter password")}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearFeedback();
+                  }}
+                  onKeyDown={handlePasswordKey}
+                  onKeyUp={handlePasswordKey}
+                  onBlur={() => setCapsLockOn(false)}
+                  disabled={isLoading}
+                  aria-describedby={feedback ? "login-feedback" : undefined}
+                  className={`${INPUT_BASE} pl-11 pr-12`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={
+                    showPassword
+                      ? tr(locale, "Sembunyikan password", "Hide password")
+                      : tr(locale, "Tampilkan password", "Show password")
+                  }
+                  aria-pressed={showPassword}
+                  className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center rounded-r-xl text-[#8494a3] transition hover:text-[#263A50] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#263A50]/25 dark:text-zinc-500 dark:hover:text-zinc-200 dark:focus-visible:ring-[#D6B978]/40"
+                >
+                  {showPassword ? <EyeOffIcon className="h-[17px] w-[17px]" /> : <EyeIcon className="h-[17px] w-[17px]" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-[11px]">
+              <label className="inline-flex cursor-pointer select-none items-center gap-2 text-[#5a6c7d] dark:text-zinc-400">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  disabled={isLoading}
+                  className="peer sr-only"
+                />
+                <span className="flex h-4 w-4 items-center justify-center rounded-[5px] border border-[#263A50]/25 bg-white text-transparent transition peer-checked:border-[#263A50] peer-checked:bg-[#263A50] peer-checked:text-[#F4F0E8] peer-focus-visible:ring-2 peer-focus-visible:ring-[#263A50]/30 dark:border-white/20 dark:bg-white/[0.06] dark:peer-checked:border-[#D6B978] dark:peer-checked:bg-[#D6B978] dark:peer-checked:text-[#1E2E40]">
+                  <CheckIcon className="h-3 w-3" />
+                </span>
+                {tr(locale, "Ingat saya di perangkat ini", "Remember me on this device")}
+              </label>
+              <span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#9a8a68] dark:text-[#D6B978]/80">
+                <span className="h-1 w-1 rounded-full bg-[#D6B978]" />
+                {tr(locale, "Akses tim inti", "Core team access")}
+              </span>
+            </div>
+
+            {feedback && (
+              <div
+                id="login-feedback"
+                role={feedback.type === "error" ? "alert" : "status"}
+                aria-live="polite"
+                className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[11.5px] font-medium leading-relaxed ${
+                  feedback.type === "error" ? "login-shake" : ""
+                } ${
+                  feedback.type === "error"
+                    ? "border-red-200 bg-red-50/90 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+                    : "border-emerald-200 bg-emerald-50/90 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                }`}
+              >
+                <span
+                  className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
+                    feedback.type === "error"
+                      ? "bg-red-100 text-red-600 dark:bg-red-900/60 dark:text-red-300"
+                      : "bg-emerald-100 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-300"
+                  }`}
+                >
+                  {feedback.type === "error" ? <AlertIcon className="h-3 w-3" /> : <CheckIcon className="h-3 w-3" />}
+                </span>
+                <span>{feedback.message}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              aria-busy={isLoading}
+              className="group relative mt-1 flex h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-[#263A50] via-[#2d4760] to-[#1E2E40] px-4 text-[13px] font-semibold tracking-tight text-white shadow-[0_18px_34px_-16px_rgba(38,58,80,0.95)] transition duration-200 hover:-translate-y-px hover:shadow-[0_22px_38px_-16px_rgba(38,58,80,1)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#D6B978]/40 active:translate-y-0 disabled:cursor-wait disabled:opacity-85 dark:from-[#D6B978] dark:via-[#E2C98F] dark:to-[#C7A55C] dark:text-[#1B2B3C] dark:shadow-[0_18px_34px_-16px_rgba(214,185,120,0.55)]"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+              />
+              {isLoading ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-80"
+                  />
+                  {feedback?.type === "success"
+                    ? tr(locale, "Mengalihkan...", "Redirecting...")
+                    : tr(locale, "Memeriksa akun...", "Checking account...")}
+                </>
+              ) : (
+                <>
+                  {tr(locale, "Masuk ke dashboard", "Sign in to dashboard")}
+                  <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                </>
+              )}
+            </button>
+          </form>
         </div>
 
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div className="relative mb-4 h-14 w-14 overflow-hidden">
-            <Image src="/kriyatrack-k-logo.png" alt="KriyaTrack" fill priority className="object-contain" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{tr(locale, "Masuk", "Sign in")}</h1>
-          <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">{tr(locale, "Silakan masukkan detail login Anda di bawah ini.", "Enter your login details below.")}</p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <div>
-            <label htmlFor="identifier" className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">{tr(locale, "Username atau Email", "Username or Email")}</label>
-            <input id="identifier" name="identifier" type="text" autoComplete="username" placeholder={tr(locale, "nama@contoh.com", "name@example.com")} value={identifier} onChange={(e) => setIdentifier(e.target.value)} className="h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-[#263A50] focus:outline-none focus:ring-2 focus:ring-[#263A50]/15 dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-[#8aa7bf] dark:focus:ring-[#8aa7bf]/20" />
-          </div>
-
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-3">
-              <label htmlFor="password" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">{tr(locale, "Password", "Password")}</label>
-              {capsLockOn && <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">{tr(locale, "Caps Lock aktif", "Caps Lock is on")}</span>}
-            </div>
-            <div className="relative">
-              <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder={tr(locale, "Masukkan password", "Enter password")} value={password} onChange={(e) => setPassword(e.target.value)} onKeyUp={handlePasswordKey} className="h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 pr-10 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-[#263A50] focus:outline-none focus:ring-2 focus:ring-[#263A50]/15 dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-[#8aa7bf] dark:focus:ring-[#8aa7bf]/20" />
-              <button type="button" onClick={() => setShowPassword((prev) => !prev)} aria-label={showPassword ? tr(locale, "Sembunyikan password", "Hide password") : tr(locale, "Tampilkan password", "Show password")} aria-pressed={showPassword} className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-lg text-zinc-400 transition hover:text-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#263A50]/30 dark:text-zinc-500 dark:hover:text-zinc-200">
-                {showPassword ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 text-xs">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-zinc-600 select-none dark:text-zinc-400">
-              <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="h-3.5 w-3.5 rounded border-zinc-300 accent-[#263A50] dark:border-zinc-600 dark:bg-[#18212b]" />
-              {tr(locale, "Ingat saya", "Remember me")}
-            </label>
-          </div>
-
-          {feedback && (
-            <div role="status" aria-live="polite" className={`rounded-lg border px-3 py-2 text-xs ${feedback.type === "error" ? "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300" : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"}`}>
-              {feedback.message}
-            </div>
-          )}
-
-          <button type="submit" disabled={isLoading} className="group mt-1 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#263A50] px-4 text-sm font-medium text-white transition hover:bg-[#1E2E40] focus:outline-none focus:ring-2 focus:ring-[#263A50]/30 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#3f6385] dark:hover:bg-[#4a7398] dark:focus:ring-[#8aa7bf]/30">
-            {isLoading ? tr(locale, "Memproses...", "Signing in...") : (<>{tr(locale, "Masuk", "Sign in")}<svg className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg></>)}
-          </button>
-        </form>
+        {/* Footer */}
+        <footer
+          className="login-rise flex flex-col items-center justify-between gap-1.5 border-t border-[#263A50]/10 pt-4 text-[10px] text-[#7a8b9b] sm:flex-row dark:border-white/10 dark:text-zinc-500"
+          style={{ animationDelay: "240ms" }}
+        >
+          <p>
+            © 2026 chiessewby •{" "}
+            <span className="font-semibold text-[#263A50] dark:text-zinc-300">KriyaTrack</span>
+          </p>
+          <p className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#D6B978]" />
+            {tr(locale, "Sistem internal", "Internal system")}
+          </p>
+        </footer>
       </div>
     </section>
   );

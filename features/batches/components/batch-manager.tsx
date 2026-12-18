@@ -77,9 +77,9 @@ const FIELD_TYPE_LABELS: Record<BatchFieldType, string> = {
 };
 
 const STATUS_STYLES: Record<BatchStatus, string> = {
-  draft: "bg-zinc-100 text-zinc-600 ring-zinc-200",
-  open: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  closed: "bg-amber-50 text-amber-800 ring-amber-200",
+  draft: "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 ring-zinc-200",
+  open: "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 ring-emerald-200",
+  closed: "bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 ring-amber-200",
 };
 
 function makeId(prefix: string): string {
@@ -158,21 +158,21 @@ function formFromBatch(batch: OrderBatch): BatchFormState {
 }
 
 function fieldClass(error?: string): string {
-  return `h-9 w-full rounded-lg border bg-white px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:outline-none focus:ring-2 ${
+  return `h-9 w-full rounded-lg border bg-white dark:bg-[#18212b] px-2.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition focus:outline-none focus:ring-2 ${
     error
       ? "border-red-300 focus:border-red-400 focus:ring-red-100"
-      : "border-zinc-200 focus:border-forest/40 focus:ring-forest/10"
+      : "border-zinc-200 dark:border-zinc-800 focus:border-forest/40 focus:ring-forest/10"
   }`;
 }
 
 function ErrorText({ message }: { message?: string }) {
   if (!message) return null;
-  return <p className="mt-1 text-[10px] font-medium text-red-600">{message}</p>;
+  return <p className="mt-1 text-[10px] font-medium text-red-600 dark:text-red-400">{message}</p>;
 }
 
 function FieldLabel({ children }: { children: ReactNode }) {
   return (
-    <span className="mb-1 block text-[10px] font-semibold text-zinc-600">
+    <span className="mb-1 block text-[10px] font-semibold text-zinc-600 dark:text-zinc-400">
       {children}
     </span>
   );
@@ -535,12 +535,12 @@ export function BatchManager() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            KriyaTrack â€¢ Periode Open PO
+            KriyaTrack • Periode Open PO
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest dark:text-zinc-100 sm:text-[28px]">
             Form &amp; Batch
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-zinc-500">
+          <p className="mt-1 max-w-2xl text-sm text-zinc-500 dark:text-zinc-400">
             Atur periode pembukaan dan penutupan tiap batch, produk,
             pertanyaan custom, serta tautan form publik yang dibagikan ke
             pelanggan.
@@ -550,7 +550,7 @@ export function BatchManager() {
           <button
             type="button"
             onClick={openNew}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-forest-700"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-forest-700 dark:hover:bg-[#4a6580]"
           >
             <PlusIcon className="h-3.5 w-3.5" />
             Batch baru
@@ -558,18 +558,18 @@ export function BatchManager() {
         </div>
       </div>
 
-      <section className="mt-4 flex flex-col gap-3 rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:flex-row sm:items-center sm:justify-between">
+      <section className="mt-4 flex flex-col gap-3 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-cream px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-forest">
+            <span className="rounded-full bg-cream dark:bg-[#243241] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-forest dark:text-zinc-100">
               Form publik umum
             </span>
-            <span className="font-mono text-[10px] text-zinc-400">/form</span>
+            <span className="font-mono text-[10px] text-zinc-400 dark:text-zinc-500">/form</span>
           </div>
-          <p className="mt-1 text-xs font-semibold text-zinc-900">
+          <p className="mt-1 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
             Form Katalog Utama &amp; Daftar Batch Terbuka
           </p>
-          <p className="mt-0.5 text-[11px] text-zinc-500">
+          <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
             Satu tautan publik untuk pelanggan memilih katalog umum atau batch yang sedang dibuka.
           </p>
         </div>
@@ -577,7 +577,7 @@ export function BatchManager() {
           <button
             type="button"
             onClick={() => void copyUrl("public-form", "/form")}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-700 transition hover:border-forest/30 hover:text-forest"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
           >
             {copiedId === "public-form" ? "Tersalin!" : "Salin link"}
           </button>
@@ -585,7 +585,7 @@ export function BatchManager() {
             href="/form"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-700 transition hover:border-forest/30 hover:text-forest"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
           >
             <ExternalLinkIcon className="h-3.5 w-3.5" />
             Buka form
@@ -598,8 +598,8 @@ export function BatchManager() {
           role={flash.type === "error" ? "alert" : "status"}
           className={`mt-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-[11px] ${
             flash.type === "error"
-              ? "border-red-200 bg-red-50 text-red-800"
-              : "border-emerald-200 bg-emerald-50 text-emerald-800"
+              ? "border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 text-red-800"
+              : "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300"
           }`}
         >
           {flash.type === "error" ? (
@@ -624,12 +624,12 @@ export function BatchManager() {
           {[0, 1].map((item) => (
             <div
               key={item}
-              className="h-48 animate-pulse rounded-2xl border border-zinc-200 bg-white/70"
+              className="h-48 animate-pulse rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white/70"
             />
           ))}
         </div>
       ) : loadError ? (
-        <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-5 text-center">
+        <div className="mt-5 rounded-2xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 p-5 text-center">
           <p className="text-sm font-semibold text-red-800">{loadError}</p>
           <button
             type="button"
@@ -638,27 +638,27 @@ export function BatchManager() {
               setLoadError(null);
               setReloadToken((token) => token + 1);
             }}
-            className="mt-3 inline-flex h-9 items-center justify-center rounded-lg bg-forest px-3.5 text-[11px] font-semibold text-white"
+            className="mt-3 inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-[11px] font-semibold text-white"
           >
             Coba lagi
           </button>
         </div>
       ) : batches.length === 0 ? (
-        <div className="mt-5 rounded-2xl border border-dashed border-zinc-300 bg-white/60 px-6 py-10 text-center">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cream text-forest">
+        <div className="mt-5 rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-white/60 px-6 py-10 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cream dark:bg-[#243241] text-forest dark:text-zinc-100">
             <SparklesIcon className="h-6 w-6" />
           </span>
-          <h2 className="mt-3 text-sm font-semibold text-forest">
+          <h2 className="mt-3 text-sm font-semibold text-forest dark:text-zinc-100">
             Belum ada batch custom
           </h2>
-          <p className="mx-auto mt-1 max-w-md text-[11px] leading-relaxed text-zinc-500">
+          <p className="mx-auto mt-1 max-w-md text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
             Buat batch pertama untuk menentukan produk, pertanyaan, dan tenggat
             form pelanggan.
           </p>
           <button
             type="button"
             onClick={openNew}
-            className="mt-4 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest px-3.5 text-[11px] font-semibold text-white"
+            className="mt-4 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-[11px] font-semibold text-white"
           >
             <PlusIcon className="h-3.5 w-3.5" />
             Buat batch pertama
@@ -673,7 +673,7 @@ export function BatchManager() {
             return (
               <article
                 key={batch.id}
-                className="flex flex-col rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5"
+                className="flex flex-col rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -683,44 +683,44 @@ export function BatchManager() {
                       >
                         {BATCH_STATUS_LABELS[batch.status]}
                       </span>
-                      <span className="truncate font-mono text-[9px] text-zinc-400">
+                      <span className="truncate font-mono text-[9px] text-zinc-400 dark:text-zinc-500">
                         /form?batch={batch.slug}
                       </span>
                     </div>
-                    <h2 className="mt-1.5 truncate text-sm font-semibold text-forest">
+                    <h2 className="mt-1.5 truncate text-sm font-semibold text-forest dark:text-zinc-100">
                       {batch.title}
                     </h2>
-                    <p className="mt-1 line-clamp-2 min-h-[28px] text-[11px] leading-relaxed text-zinc-500">
+                    <p className="mt-1 line-clamp-2 min-h-[28px] text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
                       {batch.description || "Tanpa deskripsi batch."}
                     </p>
                   </div>
                   <SparklesIcon className="h-5 w-5 shrink-0 text-terracotta/50" />
                 </div>
 
-                <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#F4F0E8/70] px-3 py-2 text-center">
+                <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#F4F0E8/70] dark:bg-[#1d2833]/70 px-3 py-2 text-center">
                   <div>
-                    <dt className="text-[9px] text-zinc-400">Produk</dt>
-                    <dd className="text-xs font-bold text-forest">
+                    <dt className="text-[9px] text-zinc-400 dark:text-zinc-500">Produk</dt>
+                    <dd className="text-xs font-bold text-forest dark:text-zinc-100">
                       {batch.products.length}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[9px] text-zinc-400">Pertanyaan</dt>
-                    <dd className="text-xs font-bold text-forest">
+                    <dt className="text-[9px] text-zinc-400 dark:text-zinc-500">Pertanyaan</dt>
+                    <dd className="text-xs font-bold text-forest dark:text-zinc-100">
                       {batch.fields.length}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[9px] text-zinc-400">Pesanan masuk</dt>
-                    <dd className="text-xs font-bold text-forest">{count}</dd>
+                    <dt className="text-[9px] text-zinc-400 dark:text-zinc-500">Pesanan masuk</dt>
+                    <dd className="text-xs font-bold text-forest dark:text-zinc-100">{count}</dd>
                   </div>
                 </dl>
 
-                <p className="mt-2 text-[10px] text-zinc-400">
+                <p className="mt-2 text-[10px] text-zinc-400 dark:text-zinc-500">
                   {batch.deadline
                     ? `Tutup ${formatShortDate(batch.deadline)}`
                     : "Tanpa tenggat"}
-                  {" â€¢ "}
+                  {" • "}
                   diperbarui {formatShortDate(batch.updatedAt)}
                 </p>
 
@@ -728,7 +728,7 @@ export function BatchManager() {
                   <button
                     type="button"
                     onClick={() => void copyLink(batch)}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2 text-[10px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
                   >
                     {copiedId === batch.id ? (
                       <CheckIcon className="h-3 w-3 text-emerald-600" />
@@ -741,14 +741,14 @@ export function BatchManager() {
                     href={`/form?batch=${batch.slug}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2 text-[10px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
                   >
                     Buka form
                   </Link>
                   <button
                     type="button"
                     onClick={() => openEdit(batch)}
-                    className="inline-flex h-7 items-center rounded-lg border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+                    className="inline-flex h-7 items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2 text-[10px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
                   >
                     Edit
                   </button>
@@ -763,8 +763,8 @@ export function BatchManager() {
                     }
                     className={`inline-flex h-7 items-center rounded-lg px-2 text-[10px] font-semibold transition disabled:opacity-50 ${
                       batch.status === "open"
-                        ? "border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                        : "border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                        ? "border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 hover:bg-amber-100"
+                        : "border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100"
                     }`}
                   >
                     {batch.status === "open" ? "Tutup" : "Buka"}
@@ -774,7 +774,7 @@ export function BatchManager() {
                     disabled={busy}
                     onClick={() => void removeBatch(batch)}
                     aria-label={`Hapus batch ${batch.title}`}
-                    className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                    className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 dark:text-zinc-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                   >
                     <TrashIcon className="h-3.5 w-3.5" />
                   </button>
@@ -791,16 +791,16 @@ export function BatchManager() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="batch-editor-title"
-            className="relative my-2 w-full max-w-3xl rounded-2xl bg-white shadow-2xl"
+            className="relative my-2 w-full max-w-3xl rounded-2xl bg-white dark:bg-[#18212b] shadow-2xl"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-4 py-3 sm:px-5">
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-100 dark:border-zinc-800 px-4 py-3 sm:px-5">
               <div>
-                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-zinc-400 dark:text-zinc-500">
                   Form builder
                 </p>
                 <h2
                   id="batch-editor-title"
-                  className="text-sm font-semibold text-forest"
+                  className="text-sm font-semibold text-forest dark:text-zinc-100"
                 >
                   {editor.id ? "Edit batch" : "Batch baru"}
                 </h2>
@@ -809,7 +809,7 @@ export function BatchManager() {
                 type="button"
                 onClick={closeEditor}
                 aria-label="Tutup editor batch"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 dark:text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-[#1d2833] hover:text-zinc-700"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
@@ -817,7 +817,7 @@ export function BatchManager() {
 
             <form onSubmit={handleSave} className="space-y-5 px-4 py-4 sm:px-5">
               <section>
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
                   Informasi batch
                 </h3>
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -835,14 +835,14 @@ export function BatchManager() {
 
                   <label className="block">
                     <FieldLabel>Slug tautan *</FieldLabel>
-                    <div className="flex items-center rounded-lg border border-zinc-200 bg-white pl-2 text-[10px] text-zinc-400 focus-within:border-forest/40">
+                    <div className="flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] pl-2 text-[10px] text-zinc-400 dark:text-zinc-500 focus-within:border-forest/40">
                       <span className="shrink-0">/form?batch=</span>
                       <input
                         type="text"
                         value={editor.slug}
                         onChange={(event) => updateSlug(event.target.value)}
                         placeholder="open-po-februari"
-                        className="h-9 w-full rounded-r-lg bg-transparent px-1 text-xs text-zinc-900 focus:outline-none"
+                        className="h-9 w-full rounded-r-lg bg-transparent px-1 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none"
                       />
                     </div>
                     <ErrorText message={editorErrors.slug} />
@@ -878,7 +878,7 @@ export function BatchManager() {
                       }
                       rows={2}
                       placeholder="Info tema batch, bahan, atau catatan penting untuk pelanggan."
-                      className="min-h-[56px] w-full resize-y rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+                      className="min-h-[56px] w-full resize-y rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
                     />
                     <ErrorText message={editorErrors.description} />
                   </label>
@@ -913,17 +913,17 @@ export function BatchManager() {
               <section>
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
                       Produk batch
                     </h3>
-                    <p className="text-[10px] text-zinc-400">
+                    <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
                       Nama produk, size, dan warna di sini dipakai sebagai opsi form.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={addProductRow}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2 text-[10px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
                   >
                     <PlusIcon className="h-3 w-3" />
                     Produk
@@ -935,17 +935,17 @@ export function BatchManager() {
                   {editor.products.map((row, index) => (
                     <div
                       key={row.id}
-                      className="rounded-xl border border-zinc-200 bg-[#F4F0E8/70] p-2.5"
+                      className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#F4F0E8/70] dark:bg-[#1d2833]/70 p-2.5"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-[10px] font-semibold text-zinc-500">
+                        <p className="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
                           Produk {index + 1}
                         </p>
                         <button
                           type="button"
                           onClick={() => removeProductRow(row.id)}
                           aria-label={`Hapus produk ${index + 1}`}
-                          className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 transition hover:bg-white hover:text-red-600"
+                          className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 dark:text-zinc-500 transition hover:bg-white hover:text-red-600"
                         >
                           <TrashIcon className="h-3.5 w-3.5" />
                         </button>
@@ -1007,8 +1007,8 @@ export function BatchManager() {
                                 sizes: event.target.value,
                               })
                             }
-                            placeholder="S, M, L, XL â€” atau All Size"
-                            className="min-h-[54px] w-full resize-y rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:outline-none focus:ring-2 focus:ring-forest/10"
+                            placeholder="S, M, L, XL — atau All Size"
+                            className="min-h-[54px] w-full resize-y rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition focus:outline-none focus:ring-2 focus:ring-forest/10"
                           />
                           <ErrorText
                             message={editorErrors[`product.${index}.sizes`]}
@@ -1027,7 +1027,7 @@ export function BatchManager() {
                               })
                             }
                             placeholder="Sage, Butter, Ivory"
-                            className="min-h-[54px] w-full resize-y rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:outline-none focus:ring-2 focus:ring-forest/10"
+                            className="min-h-[54px] w-full resize-y rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition focus:outline-none focus:ring-2 focus:ring-forest/10"
                           />
                           <ErrorText
                             message={editorErrors[`product.${index}.colors`]}
@@ -1042,10 +1042,10 @@ export function BatchManager() {
               <section>
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
                       Pertanyaan custom
                     </h3>
-                    <p className="text-[10px] text-zinc-400">
+                    <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
                       Tambahkan pertanyaan khusus di luar empat field item,
                       mis. nama bordir atau tenggat.
                     </p>
@@ -1053,7 +1053,7 @@ export function BatchManager() {
                   <button
                     type="button"
                     onClick={addFieldRow}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2 text-[10px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
                   >
                     <PlusIcon className="h-3 w-3" />
                     Pertanyaan
@@ -1062,7 +1062,7 @@ export function BatchManager() {
                 <ErrorText message={editorErrors.fields} />
 
                 {editor.fields.length === 0 ? (
-                  <p className="mt-2 rounded-xl border border-dashed border-zinc-200 px-3 py-3 text-[10px] text-zinc-400">
+                  <p className="mt-2 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 px-3 py-3 text-[10px] text-zinc-400 dark:text-zinc-500">
                     Belum ada pertanyaan custom. Form tetap bisa dipakai dengan
                     kolom standar.
                   </p>
@@ -1071,17 +1071,17 @@ export function BatchManager() {
                     {editor.fields.map((row, index) => (
                       <div
                         key={row.id}
-                        className="rounded-xl border border-zinc-200 bg-[#F4F0E8/70] p-2.5"
+                        className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#F4F0E8/70] dark:bg-[#1d2833]/70 p-2.5"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-[10px] font-semibold text-zinc-500">
+                          <p className="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
                             Pertanyaan {index + 1}
                           </p>
                           <button
                             type="button"
                             onClick={() => removeFieldRow(row.id)}
                             aria-label={`Hapus pertanyaan ${index + 1}`}
-                            className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 transition hover:bg-white hover:text-red-600"
+                            className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 dark:text-zinc-500 transition hover:bg-white hover:text-red-600"
                           >
                             <TrashIcon className="h-3.5 w-3.5" />
                           </button>
@@ -1155,7 +1155,7 @@ export function BatchManager() {
                             />
                           </label>
 
-                          <label className="flex items-end gap-1.5 pb-1.5 text-[10px] font-medium text-zinc-600">
+                          <label className="flex items-end gap-1.5 pb-1.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-400">
                             <input
                               type="checkbox"
                               checked={row.required}
@@ -1164,7 +1164,7 @@ export function BatchManager() {
                                   required: event.target.checked,
                                 })
                               }
-                              className="h-3.5 w-3.5 rounded border-zinc-300 accent-forest"
+                              className="h-3.5 w-3.5 rounded border-zinc-300 dark:border-zinc-700 accent-forest"
                             />
                             Wajib diisi
                           </label>
@@ -1182,7 +1182,7 @@ export function BatchManager() {
                               }
                               rows={3}
                               placeholder={"S\nM\nL\nXL"}
-                              className="min-h-[60px] w-full resize-y rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+                              className="min-h-[60px] w-full resize-y rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
                             />
                             <ErrorText
                               message={editorErrors[`field.${index}.options`]}
@@ -1198,14 +1198,14 @@ export function BatchManager() {
               {editorMessage && (
                 <p
                   role="alert"
-                  className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-[10px] font-medium text-red-700"
+                  className="rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 px-2.5 py-2 text-[10px] font-medium text-red-700 dark:text-red-300"
                 >
                   {editorMessage}
                 </p>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
-                <p className="text-[10px] text-zinc-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 dark:border-zinc-800 pt-3">
+                <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
                   Perubahan langsung berlaku pada tautan form batch ini.
                 </p>
                 <div className="flex gap-2">
@@ -1213,17 +1213,17 @@ export function BatchManager() {
                     type="button"
                     onClick={closeEditor}
                     disabled={saving}
-                    className="inline-flex h-9 items-center justify-center rounded-lg border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-600 transition hover:bg-zinc-50 disabled:opacity-50"
+                    className="inline-flex h-9 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:bg-zinc-50 dark:hover:bg-[#1d2833] disabled:opacity-50"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest px-3.5 text-[11px] font-semibold text-white transition hover:bg-forest-700 disabled:opacity-60"
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-[11px] font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580] disabled:opacity-60"
                   >
                     {saving ? (
-                      "Menyimpanâ€¦"
+                      "Menyimpan…"
                     ) : (
                       <>
                         <CheckIcon className="h-3.5 w-3.5" />

@@ -1,6 +1,6 @@
 ﻿@import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.force-light, .force-light *)));
 
 :root {
   --background: #ffffff;
@@ -40,6 +40,93 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+/* Dekorasi halaman login */
+.login-grid {
+  background-image:
+    linear-gradient(to right, rgba(38, 58, 80, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(38, 58, 80, 0.055) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: radial-gradient(ellipse 85% 75% at 35% 35%, #000 25%, transparent 78%);
+}
+
+.dark .login-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+}
+
+.login-grid-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: linear-gradient(135deg, rgba(0, 0, 0, 0.85), transparent 65%);
+}
+
+@keyframes login-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes login-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -9px, 0);
+  }
+}
+
+@keyframes login-shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(2px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-3px);
+  }
+  40%,
+  60% {
+    transform: translateX(3px);
+  }
+}
+
+.login-rise {
+  animation: login-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.login-float {
+  animation: login-float 6.5s ease-in-out infinite;
+}
+
+.login-float-delayed {
+  animation: login-float 7.5s ease-in-out -2.6s infinite;
+}
+
+.login-shake {
+  animation: login-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-rise,
+  .login-float,
+  .login-float-delayed,
+  .login-shake {
+    animation: none;
+  }
 }
 
 ::selection {

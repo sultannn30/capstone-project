@@ -130,6 +130,7 @@ export type OrderItemValue = {
   size: string;
   color: string;
   quantity: string;
+  unitPrice: string;
 };
 
 /** Nilai mentah form admin; angka masih berupa string agar ramah input. */
@@ -215,21 +216,11 @@ export type PublicOrderPayload = {
   batch?: BatchOrderInfo;
 };
 
-export type SubmissionStatus = "pending" | "imported";
-
-/** Pengajuan dari form publik yang menunggu diimpor ke dashboard. */
-export type PublicSubmission = {
-  id: string;
-  reference: string;
-  submittedAt: string;
-  status: SubmissionStatus;
-  payload: PublicOrderPayload;
-};
-
 export type SubmissionCreateSuccess = {
   ok: true;
   id: string;
   reference: string;
+  backend?: "saved";
 };
 
 export type SubmissionCreateFailure = {
@@ -242,13 +233,3 @@ export type SubmissionCreateFailure = {
 export type SubmissionCreateResponse =
   | SubmissionCreateSuccess
   | SubmissionCreateFailure;
-
-export type SubmissionListResponse =
-  | { ok: true; submissions: PublicSubmission[] }
-  | { ok: false; message: string };
-
-export type SubmissionAckResponse = {
-  ok: boolean;
-  updated?: number;
-  message?: string;
-};

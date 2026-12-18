@@ -20,7 +20,7 @@ function formatValue(value: number, mode: TrendMode): string {
 export function TrendChart({ labels, values, mode }: TrendChartProps) {
   if (values.length === 0) {
     return (
-      <div className="flex h-56 items-center justify-center rounded-xl border border-dashed border-zinc-200 text-[11px] text-zinc-400">
+      <div className="flex h-56 items-center justify-center rounded-xl border border-dashed border-zinc-200 text-[11px] text-zinc-400 dark:border-zinc-700 dark:text-zinc-500">
         Belum ada data untuk grafik tren.
       </div>
     );
@@ -66,14 +66,14 @@ export function TrendChart({ labels, values, mode }: TrendChartProps) {
               x2={WIDTH - PADDING.right}
               y1={y}
               y2={y}
-              stroke="#E4E1D8"
+              className="stroke-zinc-200 dark:stroke-zinc-700"
               strokeWidth={1}
             />
             <text
               x={PADDING.left - 8}
               y={y + 3}
               textAnchor="end"
-              className="fill-zinc-400"
+              className="fill-zinc-400 dark:fill-zinc-500"
               fontSize={9}
             >
               {formatValue(Math.round(safeMax * fraction), mode)}
@@ -86,7 +86,7 @@ export function TrendChart({ labels, values, mode }: TrendChartProps) {
         <path
           d={linePath}
           fill="none"
-          stroke="#263A50"
+          className="stroke-forest dark:stroke-[#8aa9c4]"
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -99,8 +99,7 @@ export function TrendChart({ labels, values, mode }: TrendChartProps) {
           cx={point.x}
           cy={point.y}
           r={3.5}
-          fill="#F4F0E8"
-          stroke="#263A50"
+          className="fill-[#F4F0E8] stroke-forest dark:fill-[#18212b] dark:stroke-[#8aa9c4]"
           strokeWidth={2}
         />
       ))}
@@ -112,7 +111,7 @@ export function TrendChart({ labels, values, mode }: TrendChartProps) {
             x={points[index]?.x ?? PADDING.left}
             y={HEIGHT - PADDING.bottom + 16}
             textAnchor="middle"
-            className="fill-zinc-400"
+            className="fill-zinc-400 dark:fill-zinc-500"
             fontSize={9}
           >
             {label}

@@ -38,13 +38,19 @@ export function OrdersHubTabs() {
       labelEn: "Completed",
       active: pathname === "/riwayat",
     },
+    {
+      href: "/riwayat/dihapus",
+      label: "Riwayat dihapus",
+      labelEn: "Deleted",
+      active: pathname === "/riwayat/dihapus",
+    },
   ];
 
   return (
     <div
       role="tablist"
       aria-label={locale === "en" ? "PO order sections" : "Bagian Pesanan PO"}
-      className="mb-4 flex flex-wrap gap-1 rounded-xl border border-zinc-200/80 bg-white p-1 shadow-[0_1px_2px_rgba(16,24,20,0.04)]"
+      className="mb-4 flex flex-wrap gap-1 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-1 shadow-[0_1px_2px_rgba(16,24,20,0.04)]"
     >
       {tabs.map((tab) => (
         <Link
@@ -54,8 +60,8 @@ export function OrdersHubTabs() {
           aria-selected={tab.active}
           className={`inline-flex h-8 items-center justify-center rounded-lg px-3 text-[11px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/20 ${
             tab.active
-              ? "bg-forest text-white shadow-sm"
-              : "text-zinc-500 hover:bg-cream/60 hover:text-forest"
+              ? "bg-forest dark:bg-[#3d566b] text-white shadow-sm"
+              : "text-zinc-500 dark:text-zinc-400 hover:bg-cream/60 hover:text-forest dark:hover:text-white"
           }`}
         >
           {locale === "en" ? tab.labelEn : tab.label}

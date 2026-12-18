@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { parseBatchInput } from "@/features/batches/lib/batch";
 import { createBatch, getBatchBySlug, listBatches } from "@/features/batches/server/batches";
-import { isValidSession, SESSION_COOKIE } from "@/features/auth/lib/session";
+import { isValidSession } from "@/features/auth/lib/session";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -10,7 +10,7 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
  * Bila sesi pemilik valid, seluruh batch (termasuk draf) ikut dikembalikan.
  */
 export async function GET(request: NextRequest) {
-  const session = isValidSession(request.cookies.get(SESSION_COOKIE)?.value);
+  const session = isValidSession(request.cookies);
 
   try {
     const slug = request.nextUrl.searchParams.get("slug")?.trim();
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
 
 /** Membuat batch baru; hanya untuk sesi pemilik. */
 export async function POST(request: NextRequest) {
-  if (!isValidSession(request.cookies.get(SESSION_COOKIE)?.value)) {
+  if (!isValidSession(request.cookies)) {
     return NextResponse.json(
       { ok: false, message: "Sesi tidak valid." },
       { status: 401, headers: NO_STORE },

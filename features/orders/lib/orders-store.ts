@@ -1,37 +1,20 @@
 "use client";
 
-import {
-  buildOrderCode,
-  nextStatus,
-  orderTotal,
-  remainingBalance,
-  SESSION_LABEL,
-} from "@/features/orders/lib/orders";
-import { SEED_ORDERS } from "@/features/orders/lib/seed-orders";
-import { STATUS_NOTES } from "@/features/orders/lib/status";
-import type {
-  CreateOrderInput,
-  Order,
-  OrderStatus,
-  PublicSubmission,
-} from "@/shared/types";
+import type { Order } from "@/shared/types";
 
-const STORAGE_KEY = "kriyatrack.orders.v1";
+/**
+ * Cache lokal daftar pesanan untuk tampilan awal / saat backend sedang offline.
+ * Sumber kebenaran data tetap backend (Supabase); cache ini ditimpa penuh
+ * setiap sinkronisasi backend berhasil.
+ */
+const STORAGE_KEY = "kriyatrack.orders.v2";
 
 /** Dipancarkan saat penulisan localStorage gagal (mis. kuota penuh). */
 export const STORAGE_ERROR_EVENT = "kriyatrack:storage-error";
 
-export type AdvanceResult =
-  | { ok: true; status: OrderStatus }
-  | { ok: false; message: string };
-
-export type RecordDpResult =
-  | { ok: true; dp: number }
-  | { ok: false; message: string };
-
 type StoredOrder = Omit<Order, "updatedAt"> & { updatedAt?: string };
 
-let orders: Order[] = SEED_ORDERS;
+let orders: Order[] = [];
 let loaded = false;
 const listeners = new Set<() => void>();
 
@@ -48,7 +31,7 @@ function isOrder(value: unknown): value is StoredOrder {
   );
 }
 
-/** Data lama tanpa `updatedAt` tetap terbaca dan dimigrasikan otomatis. */
+/** Data cache lama tanpa `updatedAt` tetap terbaca dan dilengkapi otomatis. */
 function normalizeOrder(order: StoredOrder): Order {
   return {
     ...order,
@@ -75,7 +58,7 @@ function load() {
       orders = valid;
     }
   } catch {
-    // Data demo tetap memakai seed bila penyimpanan lokal tidak valid.
+    // Cache lokal rusak: mulai kosong, data asli diambil ulang dari backend.
   }
 }
 
@@ -97,6 +80,32 @@ function commit(next: Order[]) {
   }
 }
 
+/** Ganti seluruh daftar order (dipakai saat sinkronisasi dari backend). */
+export function replaceOrders(next: Order[]) {
+  loaded = true;
+  commit(next);
+}
+
+/** Sisipkan atau perbarui satu order dari backend (hasil POST/PATCH). */
+export function upsertOrder(order: Order) {
+  load();
+  const exists = orders.some((item) => item.id === order.id);
+  commit(
+    exists
+      ? orders.map((item) => (item.id === order.id ? order : item))
+      : [order, ...orders],
+  );
+}
+
+/** Hapus order dari cache lokal setelah backend mengonfirmasi penghapusan. */
+export function deleteOrder(id: string): boolean {
+  load();
+  const exists = orders.some((item) => item.id === id);
+  if (!exists) return false;
+  commit(orders.filter((item) => item.id !== id));
+  return true;
+}
+
 export function subscribe(listener: () => void) {
   load();
   listeners.add(listener);
@@ -110,251 +119,8 @@ export function getSnapshot() {
   return orders;
 }
 
+const EMPTY_ORDERS: Order[] = [];
+
 export function getServerSnapshot() {
-  return SEED_ORDERS;
-}
-
-type AddOrderOptions = {
-  /** ID deterministik dipakai saat mengimpor pengajuan form publik. */
-  id?: string;
-  /** Waktu asli pengajuan agar umur pesanan dan alert tetap akurat. */
-  createdAt?: string;
-};
-
-export function addOrder(input: CreateOrderInput, options?: AddOrderOptions) {
-  const createdAt = options?.createdAt ?? new Date().toISOString();
-  const created: Order = {
-    id:
-      options?.id ??
-      (typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `ord-${Date.now()}`),
-    code: buildOrderCode(orders),
-    session: SESSION_LABEL,
-    customerName: input.customerName.trim(),
-    contact: input.contact.trim(),
-    product: input.product.trim(),
-    size: (input.size ?? "").trim(),
-    color: (input.color ?? "").trim(),
-    variant: input.variant.trim(),
-    quantity: input.quantity,
-    unitPrice: input.unitPrice,
-    dp: input.dp,
-    shippingAddress: input.shippingAddress.trim(),
-    notes: input.notes?.trim() || undefined,
-    batch: input.batch,
-    status: "DP",
-    createdAt,
-    updatedAt: createdAt,
-    history: [
-      {
-        status: "DP",
-        at: createdAt,
-        note: STATUS_NOTES.DP,
-      },
-    ],
-  };
-
-  commit([created, ...orders]);
-  return created;
-}
-
-export function markPaid(id: string) {
-  const order = orders.find((item) => item.id === id);
-  if (!order) return;
-
-  const updatedAt = new Date().toISOString();
-  commit(
-    orders.map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            dp: orderTotal(item),
-            updatedAt,
-            history: [
-              ...item.history,
-              {
-                status: item.status,
-                at: updatedAt,
-                note: `Pelunasan ${new Intl.NumberFormat("id-ID", {
-                  style: "currency",
-                  currency: "IDR",
-                  maximumFractionDigits: 0,
-                }).format(remainingBalance(item))} dicatat. Sisa pembayaran Rp 0.`,
-              },
-            ],
-          }
-        : item,
-    ),
-  );
-}
-
-/**
- * Mencatat nominal DP/terbayar setelah pemilik memverifikasi bukti transfer.
- * Nilai selalu dijepit ke rentang 0..total agar tidak pernah melebihi harga.
- */
-export function deleteOrder(id: string): boolean {
-  load();
-  const exists = orders.some((item) => item.id === id);
-  if (!exists) return false;
-  commit(orders.filter((item) => item.id !== id));
-  return true;
-}
-
-export function updateOrder(
-  id: string,
-  patch: Partial<Pick<Order, "customerName" | "contact" | "product" | "size" | "color" | "variant" | "quantity" | "notes" | "shippingAddress">>,
-): boolean {
-  load();
-  const order = orders.find((item) => item.id === id);
-  if (!order) return false;
-  const updatedAt = new Date().toISOString();
-  commit(
-    orders.map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            ...patch,
-            customerName: (patch.customerName ?? item.customerName).trim(),
-            contact: (patch.contact ?? item.contact).trim(),
-            product: (patch.product ?? item.product).trim(),
-            size: (patch.size ?? item.size ?? "").trim(),
-            color: (patch.color ?? item.color ?? "").trim(),
-            variant: (patch.variant ?? item.variant).trim(),
-            notes: (patch.notes ?? item.notes ?? "").trim() || undefined,
-            shippingAddress: (patch.shippingAddress ?? item.shippingAddress).trim(),
-            quantity: patch.quantity ?? item.quantity,
-            updatedAt,
-            history: [
-              ...item.history,
-              { status: item.status, at: updatedAt, note: "Detail pesanan diperbarui manual." },
-            ],
-          }
-        : item,
-    ),
-  );
-  return true;
-}
-
-export function recordDp(id: string, amount: number): RecordDpResult {
-  const order = orders.find((item) => item.id === id);
-  if (!order) {
-    return { ok: false, message: "Pesanan tidak ditemukan." };
-  }
-
-  const total = orderTotal(order);
-  if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount < 0) {
-    return {
-      ok: false,
-      message: "Nominal DP harus bilangan bulat dan tidak boleh negatif.",
-    };
-  }
-  if (amount > total) {
-    return {
-      ok: false,
-      message: "Nominal DP tidak boleh melebihi total harga pesanan.",
-    };
-  }
-
-  const updatedAt = new Date().toISOString();
-  const formatted = new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(amount);
-
-  commit(
-    orders.map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            dp: amount,
-            updatedAt,
-            history: [
-              ...item.history,
-              {
-                status: item.status,
-                at: updatedAt,
-                note:
-                  amount === 0
-                    ? "Nominal DP dikosongkan kembali (belum ada pembayaran diverifikasi)."
-                    : `Pembayaran ${formatted} dicatat${item.proofImage ? " setelah verifikasi bukti transfer" : ""}.`,
-              },
-            ],
-          }
-        : item,
-    ),
-  );
-
-  return { ok: true, dp: amount };
-}
-
-export function advanceStatus(id: string): AdvanceResult {
-  const order = orders.find((item) => item.id === id);
-  if (!order) {
-    return { ok: false, message: "Pesanan tidak ditemukan." };
-  }
-
-  const next = nextStatus(order.status);
-  if (!next) {
-    return {
-      ok: false,
-      message: "Pesanan sudah berada pada status terakhir.",
-    };
-  }
-
-  if (next === "Siap Kirim" && remainingBalance(order) > 0) {
-    return {
-      ok: false,
-      message:
-        "Status Siap Kirim terkunci. Catat pelunasan terlebih dahulu sampai sisa pembayaran Rp 0.",
-    };
-  }
-
-  const at = new Date().toISOString();
-  commit(
-    orders.map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            status: next,
-            updatedAt: at,
-            history: [
-              ...item.history,
-              { status: next, at, note: STATUS_NOTES[next] },
-            ],
-          }
-        : item,
-    ),
-  );
-
-  return { ok: true, status: next };
-}
-
-/**
- * Mengubah pengajuan form publik menjadi pesanan di dashboard.
- * Memakai ID pengajuan sebagai ID pesanan agar beberapa tab tidak membuat
- * duplikat saat menarik data yang sama dari API.
- */
-export type ImportSubmissionResult = "imported" | "duplicate" | "failed";
-
-export function importSubmission(
-  submission: PublicSubmission,
-): ImportSubmissionResult {
-  load();
-
-  if (orders.some((order) => order.id === submission.id)) {
-    return "duplicate";
-  }
-
-  try {
-    addOrder(submission.payload, {
-      id: submission.id,
-      createdAt: submission.submittedAt,
-    });
-    return "imported";
-  } catch {
-    // Jangan tandai terimpor bila penulisan gagal, supaya bisa dicoba lagi.
-    return "failed";
-  }
+  return EMPTY_ORDERS;
 }

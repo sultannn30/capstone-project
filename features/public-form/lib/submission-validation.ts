@@ -13,7 +13,11 @@ import {
   sizeOptionsFor,
 } from "@/features/orders/lib/order-items";
 import { getBatchBySlug } from "@/features/batches/server/batches";
-import type { OrderBatch, PublicOrderPayload } from "@/shared/types";
+import type {
+  BatchAnswer,
+  OrderBatch,
+  PublicOrderPayload,
+} from "@/shared/types";
 
 type ParseSuccess = { ok: true; payload: PublicOrderPayload };
 
@@ -28,8 +32,8 @@ export type ParsePublicPayloadResult = ParseSuccess | ParseFailure;
 const LIMITS = {
   customerName: 80,
   contact: 60,
-  size: 60,
-  color: 60,
+  size: 50,
+  color: 50,
   notes: 500,
 } as const;
 
@@ -54,12 +58,16 @@ function validateCore(
 
   if (!customerName) {
     errors.customerName = "Nama wajib diisi.";
+  } else if (customerName.length < 2) {
+    errors.customerName = "Nama minimal 2 karakter.";
   } else if (customerName.length > LIMITS.customerName) {
     errors.customerName = `Nama maksimal ${LIMITS.customerName} karakter.`;
   }
 
   if (!contact) {
     errors.contact = "Kontak wajib diisi.";
+  } else if (contact.length < 5) {
+    errors.contact = "Kontak minimal 5 karakter.";
   } else if (contact.length > LIMITS.contact) {
     errors.contact = `Kontak maksimal ${LIMITS.contact} karakter.`;
   }
@@ -131,6 +139,11 @@ export async function parsePublicPayload(
   let productName = readText(record.product);
   let unitPrice = 0;
   let batchInfo: PublicOrderPayload["batch"];
+  const manualUnitPrice = typeof record.unitPrice === "number" && record.unitPrice > 0
+    ? Math.round(record.unitPrice)
+    : typeof record.unitPrice === "string" && Number(record.unitPrice) > 0
+      ? Math.round(Number(record.unitPrice))
+      : 0;
 
   if (batchSlug) {
     const batch = await getBatchBySlug(batchSlug);
@@ -146,9 +159,11 @@ export async function parsePublicPayload(
         unitPrice = product.price;
       } else if (!productName) {
         errors.product = "Nama produk wajib diisi.";
+      } else if (productName.length < 2) {
+        errors.product = "Nama produk minimal 2 karakter.";
       } else {
-        // Produk custom/free-text: terima apa adanya.
-        unitPrice = 0;
+        // Produk custom/free-text: pakai harga manual bila ada.
+        unitPrice = manualUnitPrice;
       }
       batchInfo = {
         id: batch.id,
@@ -164,10 +179,16 @@ export async function parsePublicPayload(
       unitPrice = product.price;
     } else if (!productName) {
       errors.product = "Nama produk wajib diisi.";
+    } else if (productName.length < 2) {
+      errors.product = "Nama produk minimal 2 karakter.";
     } else {
-      // Produk custom/free-text: terima apa adanya.
-      unitPrice = 0;
+      // Produk custom/free-text: pakai harga manual yang dikirim pelanggan.
+      unitPrice = manualUnitPrice;
     }
+  }
+
+  if (!errors.unitPrice && unitPrice <= 0) {
+    errors.unitPrice = "Harga satuan wajib diisi (minimal Rp1).";
   }
 
   if (Object.keys(errors).length > 0) {
@@ -195,6 +216,7 @@ export async function parsePublicPayload(
               size,
               color,
               quantity: String(quantity),
+              unitPrice: String(unitPrice),
             })
           : readText(record.variant),
       quantity,
@@ -216,6 +238,7 @@ export type BatchSubmissionInput = {
   color: string;
   variant: string;
   quantity: number;
+  unitPrice: number;
   notes: string;
   answers: BatchAnswerInput[];
 };
@@ -302,6 +325,13 @@ export function parseBatchSubmission(
     return fail("Periksa kembali data pesanan.", errors);
   }
 
+  const unitPriceRaw = record.unitPrice;
+  const unitPrice = typeof unitPriceRaw === "number" && Number.isFinite(unitPriceRaw) && unitPriceRaw > 0
+    ? Math.round(unitPriceRaw)
+    : typeof unitPriceRaw === "string" && unitPriceRaw.trim() !== "" && Number(unitPriceRaw) > 0
+      ? Math.round(Number(unitPriceRaw))
+      : 0;
+
   return {
     ok: true,
     input: {
@@ -313,6 +343,7 @@ export function parseBatchSubmission(
       color,
       variant: readText(record.variant),
       quantity,
+      unitPrice,
       notes: typeof record.notes === "string" ? record.notes.trim() : "",
       answers,
     },
@@ -364,6 +395,16 @@ export function resolveBatchSubmission(
   );
   Object.assign(errors, answerErrors);
 
+  const resolvedUnitPrice =
+    product?.price && product.price > 0
+      ? product.price
+      : input.unitPrice > 0
+        ? input.unitPrice
+        : 0;
+  if (resolvedUnitPrice <= 0) {
+    errors.unitPrice = "Harga satuan wajib diisi (minimal Rp1).";
+  }
+
   if (Object.keys(errors).length > 0) {
     return {
       ok: false,
@@ -387,12 +428,13 @@ export function resolveBatchSubmission(
         size,
         color,
         quantity: String(input.quantity),
+        unitPrice: String(resolvedUnitPrice),
       }),
       quantity: input.quantity,
-      // Harga dari batch bila cocok; kalau produk custom maka 0.
-      unitPrice: product?.price ?? 0,
+      // Harga dari batch bila ada; fallback ke input manual (untuk workaround/TBD).
+      unitPrice: resolvedUnitPrice,
       dp: 0,
-      notes: input.notes || undefined,
+      notes: mergeBatchAnswersIntoNotes(input.notes, answers),
       batch: {
         id: batch.id,
         slug: batch.slug,
@@ -401,4 +443,22 @@ export function resolveBatchSubmission(
       },
     },
   };
+}
+
+/**
+ * Bucket order backend belum punya kolom batch/jawaban, jadi jawaban form batch
+ * ikut disimpan di `notes` (batas 500 karakter) agar tidak hilang.
+ */
+function mergeBatchAnswersIntoNotes(
+  notes: string,
+  answers: BatchAnswer[],
+): string | undefined {
+  if (answers.length === 0) return notes || undefined;
+  const lines = answers.map(
+    (answer) => `${answer.label}: ${answer.value.trim()}`,
+  );
+  const combined = [notes.trim(), `Jawaban batch: ${lines.join("; ")}`]
+    .filter(Boolean)
+    .join("\n");
+  return combined.slice(0, LIMITS.notes).trim() || undefined;
 }

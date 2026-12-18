@@ -37,7 +37,7 @@ yarn-error.log*
 # vercel
 .vercel
 
-# data lokal form publik (dev)
+# data lokal batch (sementara, dev)
 /.data/
 
 # typescript

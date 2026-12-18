@@ -71,8 +71,7 @@ type MetricCardProps = {
   icon: ReactNode;
   accent?: boolean;
   comparison?: string | null;
-  units: number;
-  avgValue: number;
+  meta: Array<{ label: string; value: string }>;
 };
 
 function MetricCard({
@@ -81,41 +80,48 @@ function MetricCard({
   icon,
   accent,
   comparison,
-  units,
-  avgValue,
+  meta,
 }: MetricCardProps) {
   return (
-    <div className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+    <div className="group rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] transition hover:border-zinc-300/80 dark:border-zinc-800 dark:bg-[#18212b] dark:hover:border-zinc-700">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500">
           {label}
         </p>
         <span
-          className={`flex h-7 w-7 items-center justify-center rounded-lg ${
-            accent ? "bg-terracotta/10 text-terracotta" : "bg-cream text-forest"
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+            accent
+              ? "bg-terracotta/15 text-terracotta dark:bg-terracotta/20 dark:text-[#e6cf9a]"
+              : "bg-cream text-forest dark:bg-[#243241] dark:text-zinc-200"
           }`}
         >
           {icon}
         </span>
       </div>
       <p
-        className={`mt-1.5 text-lg font-bold tracking-tight sm:text-xl ${
-          accent ? "text-terracotta" : "text-forest"
+        className={`mt-1.5 font-mono text-lg font-bold tracking-tight tabular-nums sm:text-xl ${
+          accent ? "text-terracotta dark:text-[#e6cf9a]" : "text-forest dark:text-zinc-100"
         }`}
       >
         {value}
       </p>
-      <div className="mt-1.5 space-y-0.5">
-        {comparison ? (
-          <p className="text-[10px] text-zinc-500">{comparison}</p>
-        ) : null}
-        <p className="text-[10px] text-zinc-500">
-          Total unit produk: {formatNumber(units)}
+      {comparison ? (
+        <p className="mt-1 text-[10px] text-zinc-500 dark:text-zinc-400">
+          {comparison}
         </p>
-        <p className="text-[10px] text-zinc-500">
-          Rata-rata nilai transaksi: {formatCurrency(avgValue)}
-        </p>
-      </div>
+      ) : null}
+      <dl className="mt-2.5 space-y-1 border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
+        {meta.map((item) => (
+          <div key={item.label} className="flex items-baseline justify-between gap-2">
+            <dt className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">
+              {item.label}
+            </dt>
+            <dd className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-zinc-700 dark:text-zinc-200">
+              {item.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
@@ -132,18 +138,18 @@ function ProjectionStat({
   accent?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-forest-olive/20 bg-white px-3 py-2.5">
-      <p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
+    <div className="rounded-xl border border-forest-olive/20 bg-white px-3 py-2.5 dark:border-[#2b3f52] dark:bg-[#18212b]">
+      <p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-zinc-400 dark:text-zinc-500">
         {label}
       </p>
       <p
-        className={`mt-1 font-mono text-sm font-bold tracking-tight sm:text-base ${
-          accent ? "text-forest-olive" : "text-forest"
+        className={`mt-1 font-mono text-sm font-bold tracking-tight tabular-nums sm:text-base ${
+          accent ? "text-forest-olive dark:text-[#9db3c4]" : "text-forest dark:text-zinc-100"
         }`}
       >
         {value}
       </p>
-      <p className="mt-0.5 text-[9px] text-zinc-400">{hint}</p>
+      <p className="mt-0.5 text-[9px] text-zinc-400 dark:text-zinc-500">{hint}</p>
     </div>
   );
 }
@@ -153,24 +159,24 @@ function RecentOrderRow({ order }: { order: Order }) {
     <li>
       <Link
         href={`/pelacakan/${order.id}`}
-        className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-[#F4F0E8/70]"
+        className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-[#F4F0E8/70] dark:hover:bg-[#1d2833]"
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream text-[10px] font-bold text-forest">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream text-[10px] font-bold text-forest dark:bg-[#243241] dark:text-zinc-200">
           {initials(order.customerName)}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold text-zinc-900">
+          <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
             {order.customerName}
           </p>
-          <p className="truncate text-[10px] text-zinc-400">
+          <p className="truncate text-[10px] text-zinc-400 dark:text-zinc-500">
             {order.code} • {order.product} • {order.quantity} pcs
           </p>
         </div>
         <div className="hidden shrink-0 text-right sm:block">
-          <p className="text-[11px] font-semibold text-zinc-800">
+          <p className="font-mono text-[11px] font-semibold tabular-nums text-zinc-800 dark:text-zinc-200">
             {formatCurrency(orderTotal(order))}
           </p>
-          <p className="text-[10px] text-zinc-400">
+          <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
             {formatDate(order.createdAt)} • {formatTime(order.createdAt)}
           </p>
         </div>
@@ -319,10 +325,10 @@ export function DashboardView() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
             KriyaTrack • {SESSION_LABEL}
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest dark:text-zinc-100 sm:text-[28px]">
             Dashboard
           </h1>
-          <p className="mt-1 max-w-xl text-sm text-zinc-500">
+          <p className="mt-1 max-w-xl text-sm text-zinc-500 dark:text-zinc-400">
             {tr(
               locale,
               "Ringkasan pesanan, pembayaran, dan kesiapan produksi dalam satu tampilan.",
@@ -340,7 +346,7 @@ export function DashboardView() {
           </Link>
           <Link
             href="/batch"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3.5 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3.5 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-white"
           >
             <SparklesIcon className="h-3.5 w-3.5" />
             {tr(locale, "Kelola batch", "Manage batches")}
@@ -349,7 +355,7 @@ export function DashboardView() {
             href="/form"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3.5 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3.5 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-white"
           >
             <ExternalLinkIcon className="h-3.5 w-3.5" />
             {tr(locale, "Form publik", "Public form")}
@@ -367,8 +373,8 @@ export function DashboardView() {
               onClick={() => setRange(option.key)}
               className={`inline-flex h-9 items-center justify-center rounded-lg border px-3 text-[11px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 ${
                 active
-                  ? "border-forest bg-forest text-white"
-                  : "border-zinc-200 bg-white text-zinc-600 hover:border-forest/30 hover:text-forest"
+                  ? "border-forest bg-forest text-white dark:border-[#3d566b] dark:bg-[#3d566b]"
+                  : "border-zinc-200 bg-white text-zinc-600 hover:border-forest/30 hover:text-forest dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-white"
               }`}
             >
               {option.label}
@@ -379,7 +385,7 @@ export function DashboardView() {
           type="button"
           onClick={() => exportOrdersCsv(rangeOrders, "kriyatrack-dashboard.csv")}
           disabled={rangeOrders.length === 0}
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-white"
         >
           <DownloadIcon className="h-4 w-4" />
           Export CSV
@@ -393,16 +399,20 @@ export function DashboardView() {
           icon={<ClipboardListIcon className="h-4 w-4" />}
           accent={activeOrders.length > 0}
           comparison={comparisonActiveCount}
-          units={activeUnits}
-          avgValue={avgActiveValue}
+          meta={[
+            { label: "Total unit produk", value: formatNumber(activeUnits) },
+            { label: "Rata-rata nilai transaksi", value: formatCurrency(avgActiveValue) },
+          ]}
         />
         <MetricCard
           label={tr(locale, "Nilai pesanan aktif", "Active order value")}
           value={formatCurrency(activeValue)}
           icon={<CheckIcon className="h-4 w-4" />}
           comparison={comparisonActiveValue}
-          units={activeUnits}
-          avgValue={avgActiveValue}
+          meta={[
+            { label: "Total unit produk", value: formatNumber(activeUnits) },
+            { label: "Rata-rata nilai transaksi", value: formatCurrency(avgActiveValue) },
+          ]}
         />
         <MetricCard
           label={tr(locale, "Sisa tagihan", "Outstanding balance")}
@@ -410,16 +420,20 @@ export function DashboardView() {
           icon={<AlertIcon className="h-4 w-4" />}
           accent={outstanding > 0}
           comparison={comparisonOutstanding}
-          units={activeUnits}
-          avgValue={avgOutstanding}
+          meta={[
+            { label: "Total unit produk", value: formatNumber(activeUnits) },
+            { label: "Rata-rata sisa tagihan", value: formatCurrency(avgOutstanding) },
+          ]}
         />
         <MetricCard
           label={tr(locale, "Pesanan selesai", "Completed orders")}
           value={formatNumber(completedOrders.length)}
           icon={<CheckIcon className="h-4 w-4" />}
           comparison={comparisonCompletedCount}
-          units={completedUnits}
-          avgValue={avgCompletedValue}
+          meta={[
+            { label: "Total unit produk", value: formatNumber(completedUnits) },
+            { label: "Rata-rata nilai transaksi", value: formatCurrency(avgCompletedValue) },
+          ]}
         />
       </div>
 
@@ -429,24 +443,24 @@ export function DashboardView() {
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] dark:border-zinc-800 dark:bg-[#18212b] sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-forest">
+                <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
                   Analitik &amp; Proyeksi
                 </h2>
-                <p className="mt-0.5 text-[10px] text-zinc-400">
+                <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
                   Tren penjualan, kontribusi kategori, dan proyeksi omzet.
                 </p>
               </div>
-              <div className="flex shrink-0 gap-1 rounded-lg border border-zinc-200 bg-white p-0.5">
+              <div className="flex shrink-0 gap-1 rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-700 dark:bg-[#141c24]">
                 <button
                   type="button"
                   onClick={() => setChartMode("revenue")}
                   className={`rounded-md px-2.5 py-1 text-[10px] font-semibold transition ${
                     chartMode === "revenue"
-                      ? "bg-forest text-white"
-                      : "text-zinc-500 hover:text-forest"
+                      ? "bg-forest text-white dark:bg-[#3d566b]"
+                      : "text-zinc-500 hover:text-forest dark:text-zinc-400 dark:hover:text-white"
                   }`}
                 >
                   Nominal
@@ -456,8 +470,8 @@ export function DashboardView() {
                   onClick={() => setChartMode("units")}
                   className={`rounded-md px-2.5 py-1 text-[10px] font-semibold transition ${
                     chartMode === "units"
-                      ? "bg-forest text-white"
-                      : "text-zinc-500 hover:text-forest"
+                      ? "bg-forest text-white dark:bg-[#3d566b]"
+                      : "text-zinc-500 hover:text-forest dark:text-zinc-400 dark:hover:text-white"
                   }`}
                 >
                   Unit
@@ -465,7 +479,7 @@ export function DashboardView() {
               </div>
             </div>
 
-            <div className="mt-3 rounded-xl bg-[#F4F0E8/70] p-3">
+            <div className="mt-3 rounded-xl bg-[#F4F0E8/70] p-3 dark:bg-[#1d2833]/70">
               <TrendChart
                 labels={trend.labels}
                 values={trend.values}
@@ -474,14 +488,14 @@ export function DashboardView() {
             </div>
 
             <div className="mt-4">
-              <div className="flex shrink-0 gap-1 rounded-lg border border-zinc-200 bg-white p-0.5">
+              <div className="flex shrink-0 gap-1 rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-700 dark:bg-[#141c24]">
                 <button
                   type="button"
                   onClick={() => setCategoryMode("share")}
                   className={`rounded-md px-2.5 py-1 text-[10px] font-semibold transition ${
                     categoryMode === "share"
-                      ? "bg-forest text-white"
-                      : "text-zinc-500 hover:text-forest"
+                      ? "bg-forest text-white dark:bg-[#3d566b]"
+                      : "text-zinc-500 hover:text-forest dark:text-zinc-400 dark:hover:text-white"
                   }`}
                 >
                   Porsi pendapatan
@@ -491,26 +505,26 @@ export function DashboardView() {
                   onClick={() => setCategoryMode("type")}
                   className={`rounded-md px-2.5 py-1 text-[10px] font-semibold transition ${
                     categoryMode === "type"
-                      ? "bg-forest text-white"
-                      : "text-zinc-500 hover:text-forest"
+                      ? "bg-forest text-white dark:bg-[#3d566b]"
+                      : "text-zinc-500 hover:text-forest dark:text-zinc-400 dark:hover:text-white"
                   }`}
                 >
                   Reguler vs Custom
                 </button>
               </div>
-              <div className="mt-2 rounded-xl bg-[#F4F0E8/70] p-3">
+              <div className="mt-2 rounded-xl bg-[#F4F0E8/70] p-3 dark:bg-[#1d2833]/70">
                 <CategoryContribution orders={rangeOrders} mode={categoryMode} />
               </div>
             </div>
           </section>
 
-          <section className="rounded-2xl border border-forest-olive/25 bg-forest-olive/[0.06] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+          <section className="rounded-2xl border border-forest-olive/25 bg-forest-olive/[0.06] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] dark:border-[#2b3f52] dark:bg-[#16222d] sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-forest">
+                <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
                   {tr(locale, "Proyeksi Omzet", "Revenue Projection")}
                 </h2>
-                <p className="mt-0.5 text-[10px] text-zinc-500">
+                <p className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
                   {tr(
                     locale,
                     "Bagian dari Analitik & Proyeksi — dihitung dari data pesanan pada rentang terpilih.",
@@ -518,7 +532,7 @@ export function DashboardView() {
                   )}
                 </p>
               </div>
-              <span className="rounded-full border border-forest-olive/25 bg-white px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-forest-olive">
+              <span className="rounded-full border border-forest-olive/25 bg-white px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-forest-olive dark:border-zinc-700 dark:bg-[#18212b] dark:text-[#9db3c4]">
                 {tr(locale, "Lokal • tanpa API", "Local • no API")}
               </span>
             </div>
@@ -542,7 +556,7 @@ export function DashboardView() {
               />
             </div>
 
-            <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">
+            <p className="mt-3 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">
               {projection.note}
               {projection.growthText
                 ? ` ${projection.growthText} (laju harian).`
@@ -550,13 +564,13 @@ export function DashboardView() {
             </p>
           </section>
 
-          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] dark:border-zinc-800 dark:bg-[#18212b] sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-forest">
+                <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
                   {tr(locale, "Pesanan terbaru", "Recent orders")}
                 </h2>
-                <p className="mt-0.5 text-[10px] text-zinc-400">
+                <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
                   {tr(
                     locale,
                     "5 pesanan aktif yang paling baru masuk.",
@@ -566,7 +580,7 @@ export function DashboardView() {
               </div>
               <Link
                 href="/pesanan"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-forest hover:underline"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-forest hover:underline dark:text-[#9db3c4]"
               >
                 {tr(locale, "Lihat semua", "View all")}
                 <ChevronRightIcon className="h-3 w-3" />
@@ -580,22 +594,22 @@ export function DashboardView() {
                 ))}
               </ul>
             ) : (
-              <p className="mt-6 rounded-xl border border-dashed border-zinc-200 px-3 py-6 text-center text-[11px] text-zinc-400">
+              <p className="mt-6 rounded-xl border border-dashed border-zinc-200 px-3 py-6 text-center text-[11px] text-zinc-400 dark:border-zinc-700 dark:text-zinc-500">
                 Belum ada pesanan aktif. Tambahkan pesanan atau bagikan form
                 publik.
               </p>
             )}
 
-            <div className="mt-4 rounded-xl bg-[#F4F0E8/70] px-3 py-2.5">
+            <div className="mt-4 rounded-xl bg-[#F4F0E8/70] px-3 py-2.5 dark:bg-[#1d2833]/70">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
                   Sebaran status
                 </p>
-                <span className="text-[10px] text-zinc-400">
+                <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
                   {activeOrders.length} aktif
                 </span>
               </div>
-              <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white">
+              <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white dark:bg-zinc-800">
                 {ACTIVE_STATUSES.map((status) => {
                   const count = counts.get(status) ?? 0;
                   if (count === 0 || activeOrders.length === 0) return null;
@@ -611,7 +625,7 @@ export function DashboardView() {
                   );
                 })}
               </div>
-              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-zinc-500">
+              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-zinc-500 dark:text-zinc-400">
                 {ACTIVE_STATUSES.map((status) => (
                   <span key={status} className="inline-flex items-center gap-1">
                     <span
@@ -626,13 +640,13 @@ export function DashboardView() {
         </div>
 
         <div className="space-y-4">
-          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] dark:border-zinc-800 dark:bg-[#18212b] sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-forest">
+                <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
                   Tagihan jatuh tempo
                 </h2>
-                <p className="mt-0.5 text-[10px] text-zinc-400">
+                <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
                   Pesanan aktif berjalan dengan sisa tagihan, terurut dari
                   yang tertunggak paling lama.
                 </p>
@@ -644,21 +658,21 @@ export function DashboardView() {
                 {dueInvoices.slice(0, 4).map((item) => (
                   <li
                     key={item.order.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-900/50 dark:bg-amber-950/30"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-[11px] font-semibold text-amber-900">
+                      <p className="truncate text-[11px] font-semibold text-amber-900 dark:text-amber-200">
                         {item.order.customerName}
                       </p>
-                      <p className="text-[10px] text-amber-700">
+                      <p className="text-[10px] text-amber-700 dark:text-amber-300/80">
                         {item.order.code}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="text-[11px] font-semibold text-amber-900">
+                      <p className="font-mono text-[11px] font-semibold tabular-nums text-amber-900 dark:text-amber-200">
                         {formatCurrency(item.remaining)}
                       </p>
-                      <p className="text-[10px] text-amber-700">
+                      <p className="text-[10px] text-amber-700 dark:text-amber-300/80">
                         {item.days} hari menunggu
                       </p>
                     </div>
@@ -666,18 +680,18 @@ export function DashboardView() {
                 ))}
               </ul>
             ) : (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3 text-[11px] font-semibold text-emerald-800">
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
                 <CheckIcon className="h-4 w-4 shrink-0" />
                 Semua tagihan sudah lunas.
               </div>
             )}
           </section>
 
-          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
-            <h2 className="text-sm font-semibold text-forest">
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] dark:border-zinc-800 dark:bg-[#18212b] sm:p-5">
+            <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
               {tr(locale, "Kesiapan produksi", "Production readiness")}
             </h2>
-            <p className="mt-0.5 text-[10px] text-zinc-400">
+            <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
               {tr(
                 locale,
                 "Total pcs dari pesanan berstatus DP dan Produksi.",
@@ -693,31 +707,31 @@ export function DashboardView() {
                     className="flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-[11px] font-medium text-zinc-800">
+                      <p className="truncate text-[11px] font-medium text-zinc-800 dark:text-zinc-200">
                         {item.product}
                       </p>
                       <p className="text-[10px] text-zinc-400">
                         {item.orders} pesanan
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-lg bg-cream px-2 py-0.5 font-mono text-[10px] font-bold text-forest">
+                    <span className="shrink-0 rounded-lg bg-cream px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-forest dark:bg-[#243241] dark:text-zinc-200">
                       {item.quantity} pcs
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-4 text-[11px] text-zinc-400">
+              <p className="mt-4 text-[11px] text-zinc-400 dark:text-zinc-500">
                 Belum ada antrean produksi.
               </p>
             )}
           </section>
 
-          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
-            <h2 className="text-sm font-semibold text-forest">
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] dark:border-zinc-800 dark:bg-[#18212b] sm:p-5">
+            <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
               {tr(locale, "Metode pembayaran teratas", "Top payment methods")}
             </h2>
-            <p className="mt-0.5 text-[10px] text-zinc-400">
+            <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
               Cara pembayaran paling sering tercatat pada data aktif.
             </p>
 
@@ -726,16 +740,16 @@ export function DashboardView() {
                 key={stat.method}
                 className="mt-3 flex items-center justify-between gap-3"
               >
-                <p className="truncate text-[11px] font-medium text-zinc-800">
+                <p className="truncate text-[11px] font-medium text-zinc-800 dark:text-zinc-200">
                   {stat.method}
                 </p>
-                <span className="shrink-0 rounded-lg bg-cream px-2 py-0.5 font-mono text-[10px] font-bold text-forest">
+                <span className="shrink-0 rounded-lg bg-cream px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-forest dark:bg-[#243241] dark:text-zinc-200">
                   {stat.count} pesanan
                 </span>
               </div>
             ))}
             {paymentStats.length === 0 ? (
-              <p className="mt-4 text-[11px] text-zinc-400">Belum ada data.</p>
+              <p className="mt-4 text-[11px] text-zinc-400 dark:text-zinc-500">Belum ada data.</p>
             ) : null}
           </section>
         </div>

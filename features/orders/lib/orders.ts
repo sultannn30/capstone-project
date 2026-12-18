@@ -45,13 +45,3 @@ export function completedAt(order: Pick<Order, "history" | "updatedAt">) {
 export function lastHistoryEntry(order: Pick<Order, "history">) {
   return order.history[order.history.length - 1];
 }
-
-export function buildOrderCode(orders: Order[]) {
-  const prefix = orders[0]?.code.split("-").slice(0, 2).join("-") ?? "PO-2026";
-  const lastNumber = orders.reduce((max, order) => {
-    const value = Number(order.code.split("-").at(-1));
-    return Number.isFinite(value) ? Math.max(max, value) : max;
-  }, 0);
-
-  return `${prefix}-${String(lastNumber + 1).padStart(3, "0")}`;
-}

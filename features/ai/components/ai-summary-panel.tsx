@@ -61,17 +61,17 @@ export function AiSummaryPanel({ orders, rangeKey }: AiSummaryPanelProps) {
   }
 
   return (
-    <section className="rounded-2xl border border-forest-olive/25 bg-forest-olive/10 p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
+    <section className="rounded-2xl border border-forest-olive/25 bg-forest-olive/10 p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] dark:border-[#2b3f52] dark:bg-[#16222d] sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-start gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-forest-olive text-white">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-forest-olive text-white dark:bg-[#3d566b]">
             <SparklesIcon className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="text-sm font-semibold text-forest">
+            <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
               Ringkasan Analitik AI
             </h2>
-            <p className="mt-0.5 text-[10px] text-zinc-500">
+            <p className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
               Dihitung otomatis dari data dashboard aktif — tanpa perlu
               menulis pertanyaan.
             </p>
@@ -83,7 +83,7 @@ export function AiSummaryPanel({ orders, rangeKey }: AiSummaryPanelProps) {
             onClick={refresh}
             aria-label="Refresh analisis"
             title="Refresh analisis"
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-forest-olive/25 bg-white px-2.5 text-[10px] font-semibold text-forest-olive transition hover:bg-white/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-olive/40"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-forest-olive/25 bg-white px-2.5 text-[10px] font-semibold text-forest-olive transition hover:bg-white/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-olive/40 dark:border-zinc-700 dark:bg-[#18212b] dark:text-[#a8c0d4] dark:hover:bg-[#1d2833]"
           >
             <RefreshIcon className="h-3.5 w-3.5" />
             Refresh
@@ -105,18 +105,18 @@ export function AiSummaryPanel({ orders, rangeKey }: AiSummaryPanelProps) {
             {summary.items.map((item) => (
               <li
                 key={item.point}
-                className="rounded-xl border border-zinc-200/80 bg-white px-3 py-2.5"
+                className="rounded-xl border border-zinc-200/80 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-[#18212b]"
               >
-                <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-forest-olive">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-forest-olive dark:text-[#9db3c4]">
                   {item.point}
                 </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-zinc-600">
+                <p className="mt-1 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-300">
                   {item.detail}
                 </p>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-[10px] text-zinc-500">
+          <p className="mt-3 text-[10px] text-zinc-500 dark:text-zinc-400">
             Terakhir diperbarui {formatDateTime(summary.generatedAt)} WIB •
             Cache lokal aktif: tidak memanggil API berulang saat berpindah menu.
           </p>
@@ -126,7 +126,7 @@ export function AiSummaryPanel({ orders, rangeKey }: AiSummaryPanelProps) {
           {[0, 1, 2].map((index) => (
             <div
               key={index}
-              className="h-16 animate-pulse rounded-xl border border-zinc-200/80 bg-white"
+              className="h-16 animate-pulse rounded-xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-[#18212b]"
             />
           ))}
         </div>

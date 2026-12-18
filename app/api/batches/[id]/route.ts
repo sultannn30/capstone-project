@@ -6,7 +6,7 @@ import {
   getBatchBySlug,
   updateBatch,
 } from "@/features/batches/server/batches";
-import { isValidSession, SESSION_COOKIE } from "@/features/auth/lib/session";
+import { isValidSession } from "@/features/auth/lib/session";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -20,7 +20,7 @@ async function findBatch(idOrSlug: string) {
 
 /** Detail batch (publik untuk batch terbuka/tertutup, draf perlu sesi). */
 export async function GET(request: NextRequest, context: BatchContext) {
-  const session = isValidSession(request.cookies.get(SESSION_COOKIE)?.value);
+  const session = isValidSession(request.cookies);
   const { id } = await context.params;
 
   try {
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest, context: BatchContext) {
 
 /** Mengubah seluruh pengaturan batch. */
 export async function PATCH(request: NextRequest, context: BatchContext) {
-  if (!isValidSession(request.cookies.get(SESSION_COOKIE)?.value)) {
+  if (!isValidSession(request.cookies)) {
     return NextResponse.json(
       { ok: false, message: "Sesi tidak valid." },
       { status: 401, headers: NO_STORE },
@@ -92,7 +92,7 @@ export async function PATCH(request: NextRequest, context: BatchContext) {
 
 /** Menghapus batch beserta tautan form publiknya. */
 export async function DELETE(request: NextRequest, context: BatchContext) {
-  if (!isValidSession(request.cookies.get(SESSION_COOKIE)?.value)) {
+  if (!isValidSession(request.cookies)) {
     return NextResponse.json(
       { ok: false, message: "Sesi tidak valid." },
       { status: 401, headers: NO_STORE },

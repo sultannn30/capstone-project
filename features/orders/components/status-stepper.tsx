@@ -21,10 +21,10 @@ export function StatusStepper({ status }: { status: OrderStatus }) {
               <span
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ring-1 ${
                   isDone
-                    ? "bg-forest text-white ring-forest"
+                    ? "bg-forest dark:bg-[#3d566b] text-white ring-forest"
                     : isCurrent
-                      ? "bg-cream text-forest ring-forest"
-                      : "bg-white text-zinc-400 ring-zinc-200"
+                      ? "bg-cream dark:bg-[#243241] text-forest dark:text-zinc-100 ring-forest"
+                      : "bg-white dark:bg-[#18212b] text-zinc-400 dark:text-zinc-500 ring-zinc-200"
                 }`}
               >
                 {isDone ? <CheckIcon className="h-3.5 w-3.5" /> : index + 1}
@@ -40,10 +40,10 @@ export function StatusStepper({ status }: { status: OrderStatus }) {
             <span
               className={`text-[10px] font-medium leading-tight sm:text-[11px] ${
                 isCurrent
-                  ? "text-forest"
+                  ? "text-forest dark:text-zinc-100"
                   : isDone
-                    ? "text-zinc-600"
-                    : "text-zinc-400"
+                    ? "text-zinc-600 dark:text-zinc-400"
+                    : "text-zinc-400 dark:text-zinc-500"
               }`}
             >
               {statusLabel(step, locale)}

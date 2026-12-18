@@ -1,15 +1,35 @@
 ﻿export const SESSION_COOKIE = "kriyatrack_session";
-export const SESSION_VALUE = "cutie@chiessewby.com";
+/** Token HttpOnly yang diset server dari respons login backend. */
+export const ACCESS_COOKIE = "kt_access_token";
+/** Refresh token HttpOnly untuk memperpanjang sesi. */
+export const REFRESH_COOKIE = "kt_refresh_token";
+export const DEFAULT_IDENTITY = "pemilik";
 export const SESSION_IDENTITY_KEY = "kriyatrack.identity";
 
 const REMEMBER_MAX_AGE = 60 * 60 * 24 * 30;
 
-export function isValidSession(value: string | undefined) {
-  return Boolean(value && value.trim().length > 0);
+type CookieReader = {
+  get(name: string): { value: string } | undefined;
+};
+
+/**
+ * Sesi dianggap valid hanya jika cookie penanda sesi ada DAN server pernah
+ * menyetel token HttpOnly (access atau refresh). Cookie penanda saja tidak cukup
+ * karena bisa ditulis manual dari browser.
+ */
+export function isValidSession(cookies: CookieReader) {
+  const session = cookies.get(SESSION_COOKIE)?.value?.trim();
+  if (!session) return false;
+  const access = cookies.get(ACCESS_COOKIE)?.value?.trim();
+  const refresh = cookies.get(REFRESH_COOKIE)?.value?.trim();
+  return Boolean(access || refresh);
 }
 
-export function startSession(remember: boolean, identity: string = SESSION_VALUE) {
-  const normalized = identity.trim().toLowerCase() || SESSION_VALUE;
+export function startSession(
+  remember: boolean,
+  identity: string = DEFAULT_IDENTITY,
+) {
+  const normalized = identity.trim().toLowerCase() || DEFAULT_IDENTITY;
   const parts = [
     `${SESSION_COOKIE}=${encodeURIComponent(normalized)}`,
     "path=/",
@@ -36,10 +56,12 @@ export function endSession() {
   } catch {
     // Abaikan kegagalan penyimpanan lokal.
   }
+  // Hapus token HttpOnly di server (best-effort).
+  void fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
 }
 
 export function getSessionIdentity(): string {
-  if (typeof window === "undefined") return SESSION_VALUE;
+  if (typeof window === "undefined") return DEFAULT_IDENTITY;
   try {
     const stored = window.localStorage.getItem(SESSION_IDENTITY_KEY);
     if (stored && stored.trim()) return stored.trim().toLowerCase();
@@ -51,7 +73,12 @@ export function getSessionIdentity(): string {
     .split(";")
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${SESSION_COOKIE}=`));
-  if (!cookie) return SESSION_VALUE;
-  const value = decodeURIComponent(cookie.split("=").slice(1).join("=")).trim().toLowerCase();
-  return value || SESSION_VALUE;
+  if (!cookie) return DEFAULT_IDENTITY;
+  try {
+    const value = decodeURIComponent(cookie.split("=").slice(1).join("=")).trim().toLowerCase();
+    return value || DEFAULT_IDENTITY;
+  } catch {
+    // Cookie rusak/tidak valid: pakai identitas bawaan.
+    return DEFAULT_IDENTITY;
+  }
 }

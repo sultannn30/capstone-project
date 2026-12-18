@@ -64,6 +64,7 @@ export function toPublicPayload(
   const option = findProductOption(options, item.product);
   const notes = values.notes.trim();
 
+  const manualPrice = Number(item.unitPrice || 0);
   return {
     customerName: values.customerName.trim(),
     contact: values.contact.trim(),
@@ -74,7 +75,7 @@ export function toPublicPayload(
     color: item.color.trim(),
     variant: orderItemVariant(item),
     quantity: Number(item.quantity),
-    unitPrice: option?.price ?? 0,
+    unitPrice: option?.price && option.price > 0 ? option.price : (manualPrice > 0 ? manualPrice : 0),
     dp: 0,
     notes: notes || undefined,
     batchSlug,

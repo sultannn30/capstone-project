@@ -6,6 +6,7 @@ export const ORDER_ITEM_FIELDS = [
   "size",
   "color",
   "quantity",
+  "unitPrice",
 ] as const;
 
 export type OrderItemField = (typeof ORDER_ITEM_FIELDS)[number];
@@ -86,6 +87,7 @@ export function createOrderItem(
     size: "",
     color: "",
     quantity: "1",
+    unitPrice: "",
     ...overrides,
   };
 }
@@ -141,27 +143,45 @@ export function selectOrderItemProduct(
 
 export function validateOrderItem(
   item: OrderItemValue,
-  _options: ProductOption[],
+  options: ProductOption[],
   keyPrefix: string,
   index: number,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   const quantity = Number(item.quantity);
+  const option = findProductOption(options, item.product);
+  const rawPrice = item.unitPrice.trim();
+  const price = Number(rawPrice);
 
   if (item.product.trim().length < 2) {
     errors[itemErrorKey(keyPrefix, index, "product")] = "Nama produk wajib diisi.";
   }
   if (!item.size.trim()) {
     errors[itemErrorKey(keyPrefix, index, "size")] = "Size wajib diisi.";
+  } else if (item.size.trim().length > 50) {
+    errors[itemErrorKey(keyPrefix, index, "size")] = "Size maksimal 50 karakter.";
   }
   if (!item.color.trim()) {
     errors[itemErrorKey(keyPrefix, index, "color")] = "Varian warna wajib diisi.";
+  } else if (item.color.trim().length > 50) {
+    errors[itemErrorKey(keyPrefix, index, "color")] =
+      "Varian warna maksimal 50 karakter.";
   }
   if (!item.quantity.trim() || !Number.isInteger(quantity) || quantity <= 0) {
     errors[itemErrorKey(keyPrefix, index, "quantity")] =
       "Jumlah harus bilangan bulat lebih dari 0.";
   } else if (quantity > MAX_ITEM_QUANTITY) {
     errors[itemErrorKey(keyPrefix, index, "quantity")] = "Maksimal 50 pcs per item.";
+  }
+
+  if (rawPrice) {
+    if (!Number.isFinite(price) || !Number.isInteger(price) || price <= 0) {
+      errors[itemErrorKey(keyPrefix, index, "unitPrice")] =
+        "Harga satuan harus bilangan bulat lebih dari 0.";
+    }
+  } else if (!option || option.price <= 0) {
+    errors[itemErrorKey(keyPrefix, index, "unitPrice")] =
+      "Harga satuan wajib diisi (minimal Rp1).";
   }
 
   return errors;

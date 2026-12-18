@@ -41,6 +41,7 @@ import {
   OrderItemCard,
   SectionTitle,
 } from "@/features/orders/components/order-fields";
+import { PublicFormFooter } from "@/features/public-form/components/public-form-footer";
 
 type FormValues = {
   customerName: string;
@@ -105,7 +106,7 @@ function AnswerField({
           rows={3}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
-          className="min-h-[80px] w-full resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+          className="min-h-[80px] w-full resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-[#C46F9E]/40 focus:outline-none focus:ring-2 focus:ring-[#C46F9E]/10"
         />
       ) : field.type === "select" ? (
         <select
@@ -165,7 +166,7 @@ function SuccessCard({
           <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-700">
             {result.items.length} pengajuan terkirim
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-3xl">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#7A3E63] sm:text-3xl">
             Terima kasih, {result.customerName}!
           </h1>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-600">
@@ -176,11 +177,11 @@ function SuccessCard({
         </div>
 
         <div className="px-6 py-6 sm:px-10">
-          <div className="flex items-center justify-between rounded-xl bg-[#F4F0E8/70] px-4 py-3">
+          <div className="flex items-center justify-between rounded-xl bg-[#FBEFF2] px-4 py-3">
             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
               Total item
             </span>
-            <span className="font-mono text-sm font-bold text-forest">
+            <span className="font-mono text-sm font-bold text-[#7A3E63]">
               {result.items.length} item
             </span>
           </div>
@@ -192,7 +193,7 @@ function SuccessCard({
                   <span className="text-xs font-semibold text-zinc-800">
                     {index + 1}. {item.product}
                   </span>
-                  <span className="text-[10px] font-semibold text-forest">{item.quantity} pcs</span>
+                  <span className="text-[10px] font-semibold text-[#7A3E63]">{item.quantity} pcs</span>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[10px] text-zinc-500">{item.size} · {item.color}</span>
@@ -210,7 +211,7 @@ function SuccessCard({
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#C46F9E] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#B25F8D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C46F9E]/40"
             >
               <ArrowLeftIcon className="h-4 w-4" />
               Isi pesanan lain
@@ -229,19 +230,19 @@ function ClosedCard({ batch }: { batch: OrderBatch }) {
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-700">
           <SparklesIcon className="h-6 w-6" />
         </span>
-        <h1 className="mt-3 text-lg font-bold text-forest">{batch.title}</h1>
+        <h1 className="mt-3 text-lg font-bold text-[#7A3E63]">{batch.title}</h1>
         <p className="mt-1 text-xs leading-relaxed text-zinc-500">
           Form batch ini sudah ditutup, jadi pesanan baru tidak bisa dikirim.
           Hubungi pemilik chiessewby untuk info batch berikutnya.
         </p>
         {batch.description && (
-          <p className="mt-3 rounded-xl bg-[#F4F0E8/70] px-3 py-2 text-[11px] leading-relaxed text-zinc-500">
+          <p className="mt-3 rounded-xl bg-[#FBEFF2] px-3 py-2 text-[11px] leading-relaxed text-zinc-500">
             {batch.description}
           </p>
         )}
         <Link
           href="/form"
-          className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white transition hover:bg-forest-700"
+          className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#C46F9E] px-4 text-sm font-semibold text-white transition hover:bg-[#B25F8D]"
         >
           <ArrowLeftIcon className="h-4 w-4" />
           Buka form umum
@@ -384,6 +385,7 @@ export function BatchOrderForm({
           color: item.color.trim(),
           variant: orderItemVariant(item),
           quantity: Number(item.quantity),
+          unitPrice: Number(item.unitPrice || 0),
           notes: notes || undefined,
           answers: answerEntries,
         };
@@ -453,26 +455,14 @@ export function BatchOrderForm({
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F0E8] text-zinc-900">
-      <header className="bg-forest text-white">
+    <div className="force-light min-h-screen bg-[#FFF7F8] text-zinc-900">
+      <header className="bg-[#C46F9E] text-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <Link href="/form" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cream shadow-sm">
-              <Image
-                src="/kriyatrack-k-logo.png"
-                alt="KriyaTrack"
-                width={26}
-                height={26}
-                className="h-6 w-6 object-contain"
-              />
-            </span>
+            <Image src="/chiessewby-logo.jpg" alt="chiessewby" width={40} height={28} className="h-8 w-auto rounded-md bg-white/90 object-contain ring-1 ring-black/10 dark:ring-white/20" />
             <span>
-              <span className="block text-sm font-bold tracking-tight">
-                KriyaTrack
-              </span>
-              <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-white/45">
-                chiessewby • Form Batch
-              </span>
+              <span className="block text-sm font-bold tracking-tight">chiessewby</span>
+              <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-white/60">Form Pre-Order</span>
             </span>
           </Link>
 
@@ -491,11 +481,11 @@ export function BatchOrderForm({
         ) : (
           <>
             <div className="max-w-2xl">
-              <p className="inline-flex items-center gap-1.5 rounded-full bg-terracotta/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-terracotta ring-1 ring-inset ring-terracotta/15">
+              <p className="inline-flex items-center gap-1.5 rounded-full bg-[#F6D77A]/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C89A12] ring-1 ring-inset ring-[#F2C14E]/30">
                 <SparklesIcon className="h-3 w-3" />
                 Form batch custom
               </p>
-              <h1 className="mt-3 text-3xl font-bold tracking-tight text-forest sm:text-4xl">
+              <h1 className="mt-3 text-3xl font-bold tracking-tight text-[#7A3E63] sm:text-4xl">
                 {batch.title}
               </h1>
               {batch.description && (
@@ -591,7 +581,7 @@ export function BatchOrderForm({
                         onChange={(event) => update("notes", event.target.value)}
                         placeholder="Alamat lengkap, permintaan khusus, atau tenggat"
                         rows={2}
-                        className="min-h-[40px] w-full resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+                        className="min-h-[40px] w-full resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-[#C46F9E]/40 focus:outline-none focus:ring-2 focus:ring-[#C46F9E]/10"
                       />
                       <FieldError
                         id="batch-notes-error"
@@ -652,15 +642,15 @@ export function BatchOrderForm({
               <aside className="lg:sticky lg:top-6">
                 <div className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cream text-forest">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FDECEF] text-[#7A3E63]">
                       <WalletIcon className="h-4 w-4" />
                     </span>
-                    <h2 className="text-sm font-semibold text-forest">
+                    <h2 className="text-sm font-semibold text-[#7A3E63]">
                       Ringkasan batch
                     </h2>
                   </div>
 
-                  <p className="mt-2 truncate rounded-lg bg-[#F4F0E8/70] px-2.5 py-1.5 text-[10px] font-semibold text-zinc-600">
+                  <p className="mt-2 truncate rounded-lg bg-[#FBEFF2] px-2.5 py-1.5 text-[10px] font-semibold text-zinc-600">
                     {batch.title}
                   </p>
 
@@ -676,7 +666,7 @@ export function BatchOrderForm({
                     ))}
                   </div>
 
-                  <p className="mt-3 rounded-lg bg-[#F4F0E8/70] px-2.5 py-2 text-[10px] leading-relaxed text-zinc-500">
+                  <p className="mt-3 rounded-lg bg-[#FBEFF2] px-2.5 py-2 text-[10px] leading-relaxed text-zinc-500">
                     Total harga, DP, ongkir, dan instruksi pembayaran akan dikonfirmasi pemilik lewat chat.
                   </p>
 
@@ -698,7 +688,7 @@ export function BatchOrderForm({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#C46F9E] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#B25F8D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C46F9E]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {submitting ? (
                       "Mengirim…"
@@ -716,15 +706,7 @@ export function BatchOrderForm({
         )}
       </main>
 
-      <footer className="border-t border-zinc-200/70 py-6">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 text-center text-[10px] text-zinc-400 sm:flex-row sm:px-6 sm:text-left">
-          <p>
-            © 2026 chiessewby • Sistem demo KriyaTrack. Semua data bersifat
-            dummy.
-          </p>
-          <p className="font-mono">form batch • /form?batch={batch.slug}</p>
-        </div>
-      </footer>
+      <PublicFormFooter note={`Form batch • ${batch.title}`} />
     </div>
   );
 }

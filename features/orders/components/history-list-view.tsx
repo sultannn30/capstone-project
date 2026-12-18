@@ -41,18 +41,18 @@ function SummaryCard({
   accent?: boolean;
 }) {
   return (
-    <div className="rounded-2xl border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+    <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-3.5 shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500">
         {label}
       </p>
       <p
         className={`mt-1 text-base font-bold tracking-tight sm:text-lg ${
-          accent ? "text-forest" : "text-zinc-800"
+          accent ? "text-forest dark:text-zinc-100" : "text-zinc-800 dark:text-zinc-200"
         }`}
       >
         {value}
       </p>
-      <p className="mt-0.5 text-[10px] text-zinc-400">{hint}</p>
+      <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">{hint}</p>
     </div>
   );
 }
@@ -63,11 +63,11 @@ function HistoryRow({ order }: { order: Order }) {
   const detailHref = `/pelacakan/${order.id}`;
 
   return (
-    <tr className="group transition-colors hover:bg-[#F4F0E8/70]">
+    <tr className="group transition-colors hover:bg-[#F4F0E8/70] dark:hover:bg-[#1d2833]">
       <td className="whitespace-nowrap px-3 py-2.5">
         <Link
           href={detailHref}
-          className="font-mono text-[11px] font-semibold text-forest hover:underline"
+          className="font-mono text-[11px] font-semibold text-forest dark:text-zinc-100 hover:underline"
         >
           {order.code}
         </Link>
@@ -75,14 +75,14 @@ function HistoryRow({ order }: { order: Order }) {
 
       <td className="px-3 py-2.5">
         <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[10px] font-bold text-zinc-600">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800 text-[10px] font-bold text-zinc-600 dark:text-zinc-400">
             {initials(order.customerName)}
           </span>
           <div className="min-w-0">
-            <p className="max-w-[150px] truncate text-xs font-semibold text-zinc-900 xl:max-w-[240px]">
+            <p className="max-w-[150px] truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100 xl:max-w-[240px]">
               {order.customerName}
             </p>
-            <p className="max-w-[150px] truncate text-[10px] text-zinc-400 xl:max-w-[240px]">
+            <p className="max-w-[150px] truncate text-[10px] text-zinc-400 dark:text-zinc-500 xl:max-w-[240px]">
               {order.contact}
             </p>
           </div>
@@ -90,23 +90,23 @@ function HistoryRow({ order }: { order: Order }) {
       </td>
 
       <td className="px-3 py-2.5">
-        <p className="max-w-[190px] truncate text-xs font-medium text-zinc-800 xl:max-w-[300px]">
+        <p className="max-w-[190px] truncate text-xs font-medium text-zinc-800 dark:text-zinc-200 xl:max-w-[300px]">
           {order.product}
         </p>
-        <p className="max-w-[190px] truncate text-[10px] text-zinc-400 xl:max-w-[300px]">
+        <p className="max-w-[190px] truncate text-[10px] text-zinc-400 dark:text-zinc-500 xl:max-w-[300px]">
           {order.variant || "—"}
         </p>
       </td>
 
       <td className="whitespace-nowrap px-3 py-2.5">
-        <p className="text-[11px] font-medium text-zinc-700">
+        <p className="text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
           {formatDate(finished)}
         </p>
-        <p className="text-[10px] text-zinc-400">{formatTime(finished)} WIB</p>
+        <p className="text-[10px] text-zinc-400 dark:text-zinc-500">{formatTime(finished)} WIB</p>
       </td>
 
       <td className="whitespace-nowrap px-3 py-2.5 text-right">
-        <p className="text-[11px] font-semibold text-zinc-800">
+        <p className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">
           {formatCurrency(total)}
         </p>
         <p className="text-[10px] text-emerald-600">Lunas</p>
@@ -120,7 +120,7 @@ function HistoryRow({ order }: { order: Order }) {
         <Link
           href={detailHref}
           aria-label={`Lihat detail riwayat ${order.code} milik ${order.customerName}`}
-          className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest group-hover:border-forest/20"
+          className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2 text-[10px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white group-hover:border-forest/20"
         >
           Detail
           <ChevronRightIcon className="h-3 w-3" />
@@ -199,7 +199,7 @@ export function HistoryListView() {
 
       <Link
         href="/pesanan"
-        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 transition hover:text-forest"
+        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 transition hover:text-forest dark:hover:text-white"
       >
         <ArrowLeftIcon className="h-3.5 w-3.5" />
         {tr(locale, "Kembali ke Pesanan PO", "Back to PO Orders")}
@@ -210,10 +210,10 @@ export function HistoryListView() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
             {tr(locale, "Menu Riwayat", "History")}
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest dark:text-zinc-100 sm:text-[28px]">
             {tr(locale, "Riwayat Pesanan", "Order History")}
           </h1>
-          <p className="mt-1 max-w-xl text-sm text-zinc-500">
+          <p className="mt-1 max-w-xl text-sm text-zinc-500 dark:text-zinc-400">
             {tr(
               locale,
               "Arsip pesanan yang sudah selesai dan diserahkan ke pelanggan, terpisah dari daftar pesanan aktif.",
@@ -226,7 +226,7 @@ export function HistoryListView() {
             type="button"
             onClick={() => exportOrdersCsv(filtered, "kriyatrack-riwayat.csv")}
             disabled={filtered.length === 0}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 text-sm font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3.5 text-sm font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <DownloadIcon className="h-4 w-4" />
             Export CSV
@@ -258,17 +258,17 @@ export function HistoryListView() {
         />
       </div>
 
-      <div className="mt-5 rounded-2xl border border-zinc-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-4">
+      <div className="mt-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-3.5 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-4">
         <div className="flex flex-wrap items-end gap-2.5">
           <div className="min-w-[200px] flex-1">
             <label
               htmlFor="history-search"
-              className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400"
+              className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500"
             >
               Cari riwayat
             </label>
             <div className="relative">
-              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-zinc-500" />
               <input
                 id="history-search"
                 type="search"
@@ -278,7 +278,7 @@ export function HistoryListView() {
                   setPage(0);
                 }}
                 placeholder="Nama, produk, atau kode PO..."
-                className="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-9 pr-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10 [&::-webkit-search-cancel-button]:hidden"
+                className="h-10 w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] pl-9 pr-9 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10 [&::-webkit-search-cancel-button]:hidden"
               />
               {query && (
                 <button
@@ -288,7 +288,7 @@ export function HistoryListView() {
                     setPage(0);
                   }}
                   aria-label="Hapus pencarian riwayat"
-                  className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
+                  className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-[#1d2833] hover:text-zinc-600"
                 >
                   <CloseIcon className="h-3.5 w-3.5" />
                 </button>
@@ -299,7 +299,7 @@ export function HistoryListView() {
           <div className="w-full sm:w-52">
             <label
               htmlFor="history-from"
-              className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400"
+              className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500"
             >
               Selesai dari tanggal
             </label>
@@ -311,14 +311,14 @@ export function HistoryListView() {
                 setFrom(event.target.value);
                 setPage(0);
               }}
-              className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-2.5 text-[11px] text-zinc-700 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+              className="h-10 w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2.5 text-[11px] text-zinc-700 dark:text-zinc-300 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
             />
           </div>
 
           <div className="w-full sm:w-52">
             <label
               htmlFor="history-to"
-              className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400"
+              className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500"
             >
               Sampai tanggal
             </label>
@@ -330,7 +330,7 @@ export function HistoryListView() {
                 setTo(event.target.value);
                 setPage(0);
               }}
-              className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-2.5 text-[11px] text-zinc-700 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+              className="h-10 w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2.5 text-[11px] text-zinc-700 dark:text-zinc-300 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
             />
           </div>
 
@@ -338,7 +338,7 @@ export function HistoryListView() {
             type="button"
             onClick={resetFilters}
             disabled={!filterActive}
-            className="inline-flex h-10 items-center justify-center rounded-xl border border-zinc-200 px-3 text-[11px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-10 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             Reset
           </button>
@@ -346,21 +346,21 @@ export function HistoryListView() {
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <p className="text-[11px] text-zinc-400">
+        <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
           Menampilkan{" "}
-          <span className="font-semibold text-zinc-600">{filtered.length}</span>{" "}
+          <span className="font-semibold text-zinc-600 dark:text-zinc-400">{filtered.length}</span>{" "}
           dari {completed.length} pesanan selesai
         </p>
         <Link
           href="/pesanan"
-          className="inline-flex items-center gap-1 text-[11px] font-semibold text-forest underline-offset-2 hover:underline"
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-forest dark:text-zinc-100 underline-offset-2 hover:underline"
         >
           Lihat pesanan aktif
           <ChevronRightIcon className="h-3 w-3" />
         </Link>
       </div>
 
-      <div className="mt-2 overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
+      <div className="mt-2 overflow-hidden rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
         {rows.length > 0 ? (
           <>
             <div className="overflow-x-auto">
@@ -369,7 +369,7 @@ export function HistoryListView() {
                   Riwayat pesanan KriyaTrack yang sudah selesai
                 </caption>
                 <thead>
-                  <tr className="border-b border-zinc-100 bg-[#F4F0E8/70] text-[10px] uppercase tracking-[0.1em] text-zinc-500">
+                  <tr className="border-b border-zinc-100 dark:border-zinc-800 bg-[#F4F0E8/70] dark:bg-[#1d2833]/70 text-[10px] uppercase tracking-[0.1em] text-zinc-500 dark:text-zinc-400">
                     <th scope="col" className="px-3 py-2.5 font-semibold">
                       Kode PO
                     </th>
@@ -399,7 +399,7 @@ export function HistoryListView() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100">
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                   {rows.map((order) => (
                     <HistoryRow key={order.id} order={order} />
                   ))}
@@ -418,13 +418,13 @@ export function HistoryListView() {
           </>
         ) : (
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cream text-forest">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cream dark:bg-[#243241] text-forest dark:text-zinc-100">
               <HistoryIcon className="h-5 w-5" />
             </span>
-            <p className="mt-4 text-sm font-semibold text-zinc-800">
+            <p className="mt-4 text-sm font-semibold text-zinc-800 dark:text-zinc-200">
               Belum ada riwayat yang cocok
             </p>
-            <p className="mt-1 max-w-sm text-xs leading-relaxed text-zinc-500">
+            <p className="mt-1 max-w-sm text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
               {filterActive
                 ? "Tidak ada pesanan selesai pada periode atau kata kunci ini. Coba reset filter."
                 : "Pesanan akan muncul di sini setelah ditandai Selesai pada halaman pelacakan."}
@@ -433,14 +433,14 @@ export function HistoryListView() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-forest px-3.5 text-xs font-semibold text-white transition hover:bg-forest-700"
+                className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-xs font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580]"
               >
                 Tampilkan semua riwayat
               </button>
             ) : (
               <Link
                 href="/pelacakan"
-                className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-forest px-3.5 text-xs font-semibold text-white transition hover:bg-forest-700"
+                className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-xs font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580]"
               >
                 Buka pelacakan status
               </Link>

@@ -16,7 +16,6 @@ import {
   useAssistantOpen,
 } from "@/features/ai/lib/ai-assistant";
 import {
-  OPENROUTER_MODELS,
   pageLabel,
   quickQuestionsFor,
 } from "@/features/ai/lib/ai-chat";
@@ -28,9 +27,9 @@ export function AiAssistant() {
   const pathname = usePathname();
   const { orders } = useOrders();
   const open = useAssistantOpen();
-  const [model, setModel] = useState(OPENROUTER_MODELS[0]);
   const [expanded, setExpanded] = useState(false);
-  const { input, setInput, typing, messages, send, reset } = useAiChat();
+  const { input, setInput, typing, messages, send, reset, model, aiConfigured } =
+    useAiChat();
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -58,13 +57,13 @@ export function AiAssistant() {
         <div
           role="dialog"
           aria-label="Asisten Analitik AI"
-          className={`fixed bottom-4 right-4 z-[80] flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl transition-all duration-300 ease-out ${
+          className={`fixed bottom-4 right-4 z-[80] flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl transition-all duration-300 ease-out dark:border-zinc-800 dark:bg-[#141c24] ${
             expanded
               ? "h-[min(82vh,calc(100vh-2rem))] w-[min(740px,calc(100vw-2rem))]"
               : "h-[min(540px,calc(100vh-2rem))] w-[min(400px,calc(100vw-2rem))]"
           }`}
         >
-          <div className="flex items-start justify-between gap-2 bg-forest px-4 py-3 text-white">
+          <div className="flex items-start justify-between gap-2 bg-forest px-4 py-3 text-white dark:bg-[#16222d]">
             <div className="min-w-0">
               <p className="text-sm font-bold tracking-tight">
                 Asisten Analitik AI
@@ -108,31 +107,43 @@ export function AiAssistant() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 border-b border-zinc-100 bg-white px-4 py-2">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
-              Model OpenRouter
+          <div className="flex items-center gap-2 border-b border-zinc-100 bg-white px-4 py-2 dark:border-zinc-800 dark:bg-[#141c24]">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
+              Model AI
             </span>
-            <select
-              value={model}
-              onChange={(event) => setModel(event.target.value)}
-              className="h-8 flex-1 rounded-lg border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+            <span
+              title="Model ditentukan oleh konfigurasi server backend (OPENROUTER_MODEL)."
+              className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[10px] font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-200"
             >
-              {OPENROUTER_MODELS.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                  aiConfigured === false
+                    ? "bg-red-400"
+                    : aiConfigured === true
+                      ? "bg-emerald-500"
+                      : "bg-zinc-300 dark:bg-zinc-600"
+                }`}
+              />
+              <span className="truncate">
+                {aiConfigured === false
+                  ? "AI belum dikonfigurasi"
+                  : model}
+              </span>
+            </span>
+            <span className="ml-auto shrink-0 text-[9px] text-zinc-400 dark:text-zinc-500">
+              diatur server
+            </span>
           </div>
 
           <div className="flex-1 overflow-y-auto px-4 py-3">
             {!started && (
               <>
-                <div className="rounded-xl border border-forest-olive/20 bg-forest-olive/10 p-3">
-                  <p className="text-[11px] font-semibold text-forest">
+                <div className="rounded-xl border border-forest-olive/20 bg-forest-olive/10 p-3 dark:border-[#2b3f52] dark:bg-[#16222d]">
+                  <p className="text-[11px] font-semibold text-forest dark:text-zinc-100">
                     Pengantar
                   </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-zinc-600">
+                  <p className="mt-1 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-300">
                     Saya dapat menjawab pertanyaan tentang data dashboard:
                     ringkasan AI, prioritas produksi, tagihan jatuh tempo,
                     metode pembayaran, dan tren penjualan. Pertanyaan cepat di
@@ -152,7 +163,7 @@ export function AiAssistant() {
                       key={question}
                       type="button"
                       onClick={() => send(question)}
-                      className="block w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-left text-[11px] font-medium text-zinc-600 transition hover:border-forest/30 hover:text-forest focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/10"
+                      className="block w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-left text-[11px] font-medium text-zinc-600 transition hover:border-forest/30 hover:text-forest focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/10 dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-white"
                     >
                       {question}
                     </button>
@@ -176,7 +187,7 @@ export function AiAssistant() {
             </div>
           </div>
 
-          <div className="border-t border-zinc-100">
+          <div className="border-t border-zinc-100 dark:border-zinc-800">
             {started && (
               <div
                 className={`flex flex-wrap px-3 pt-2.5 ${
@@ -188,7 +199,7 @@ export function AiAssistant() {
                     key={question}
                     type="button"
                     onClick={() => send(question)}
-                    className={`rounded-full border border-forest/20 bg-cream font-semibold text-forest transition hover:bg-cream/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/20 ${
+                    className={`rounded-full border border-forest/20 bg-cream font-semibold text-forest transition hover:bg-cream/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/20 dark:border-zinc-700 dark:bg-[#243241] dark:text-zinc-200 dark:hover:bg-[#2b3a4b] ${
                       expanded
                         ? "px-3 py-1.5 text-[11px]"
                         : "px-2.5 py-1 text-[10px]"
@@ -211,7 +222,7 @@ export function AiAssistant() {
                   }
                 }}
                 placeholder="Tanya tentang data chiessewby..."
-                className="h-9 flex-1 rounded-lg border border-zinc-200 bg-white px-3 text-[12px] text-zinc-900 placeholder:text-zinc-400 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
+                className="h-9 flex-1 rounded-lg border border-zinc-200 bg-white px-3 text-[12px] text-zinc-900 placeholder:text-zinc-400 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10 dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-100 dark:placeholder:text-zinc-500"
               />
               <button
                 type="button"

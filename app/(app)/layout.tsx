@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/shared/components/app-shell";
 import { AiAssistant } from "@/features/ai/components/ai-assistant";
 import { OrdersProvider } from "@/features/orders/components/orders-provider";
-import { isValidSession, SESSION_COOKIE } from "@/features/auth/lib/session";
+import { isValidSession } from "@/features/auth/lib/session";
 
 export const instant = false;
 
@@ -13,9 +13,9 @@ export default async function InternalLayout({
 }: {
   children: ReactNode;
 }) {
-  const session = (await cookies()).get(SESSION_COOKIE);
+  const cookieStore = await cookies();
 
-  if (!isValidSession(session?.value)) {
+  if (!isValidSession(cookieStore)) {
     redirect("/login");
   }
 

@@ -61,7 +61,7 @@ export function UnifiedPublicForm() {
 
   if (loadingBatches) {
     return (
-      <div className="min-h-screen bg-[#F4F0E8]">
+      <div className="force-light min-h-screen bg-[#F4F0E8]">
         <div className="h-16 bg-forest" />
         <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
           <div className="h-8 w-64 animate-pulse rounded-full bg-zinc-200/70" />

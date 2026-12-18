@@ -1,8 +1,24 @@
-# KriyaTrack
+﻿# KriyaTrack
 
-Sistem manajemen data pesanan dan pelacakan Pre-Order (PO) berbasis web untuk UMKM **chiessewby** (fashion & aksesoris hand-made). Aplikasi internal ini menggantikan pencatatan manual sesi Open PO: mulai dari input pesanan custom, filter status, pelacakan pelunasan, hingga asisten AI analitik.
+Sistem manajemen data pesanan dan pelacakan Pre-Order (PO) berbasis web untuk UMKM **chiessewby** (fashion & aksesoris hand-made). Aplikasi internal ini menggantikan pencatatan manual sesi Open PO: input pesanan custom, filter status, pelacakan pelunasan, hingga asisten AI analitik.
 
-Dibangun dengan **Next.js 16 (App Router)**, **React 19**, **TypeScript**, dan **Tailwind CSS 4**. Seluruh tampilan menggunakan data dummy/sintetis.
+Dibangun dengan **Next.js 16 (App Router)**, **React 19**, **TypeScript**, dan **Tailwind CSS 4**.
+
+## Arsitektur & sumber data
+
+Browser tidak pernah memanggil backend secara langsung. Semua permintaan lewat route Next.js: proxy menyuntikkan `X-API-Key`, meneruskan `Authorization: Bearer` dari cookie HttpOnly, dan otomatis mencoba refresh token saat backend membalas 401.
+
+| Fitur | Sumber data |
+| --- | --- |
+| Login, refresh token, logout | Backend `/api/v1/auth/*` (Supabase Auth) melalui `/api/auth/login` & `/api/auth/logout` |
+| Daftar, detail, tambah, edit, ubah status, DP/pelunasan, hapus pesanan | Backend `/api/v1/orders*` (Supabase) melalui `/api/backend/...` |
+| Form publik & form batch (kirim pesanan) | `POST /api/submissions` divalidasi di server lalu diteruskan ke backend `/api/v1/orders` (tanpa fallback file lokal) |
+| Ringkasan & analitik dashboard | Dihitung di klien dari daftar pesanan backend |
+| Prediksi & analitik lanjutan (`/prediksi`) | Embed dashboard Streamlit (tema mengikuti mode terang/gelap) |
+| Asisten AI | Backend `/api/v1/ai/chat`; nama model dibaca dari `/api/v1/health` |
+| Definisi batch/pertanyaan form (`/batch`) | **Sementara di `.data/batches.json` (filesystem server)** — backend produksi belum menyediakan `/api/v1/batches` |
+| Arsip pesanan yang dihapus (`/riwayat/dihapus`) | `localStorage` browser ini saja (backend menghapus permanen) |
+| Preferensi UI & cache | `localStorage`: tema, sidebar, bahasa, identitas sesi, cache pesanan, cache ringkasan AI, riwayat chat AI |
 
 ## Menjalankan proyek
 
@@ -11,83 +27,91 @@ npm install
 npm run dev
 ```
 
-Buka [http://localhost:3000](http://localhost:3000). Rute `/` akan mengarah ke `/dashboard`; bila belum ada sesi, pengguna dialihkan ke `/login`.
+Buat `.env.local` (tidak di-commit; contoh di `.env.example`):
 
-### Akun demo
+```bash
+KRIYATRACK_API_BASE_URL=https://capstone-project-production-7c35c3f2.up.railway.app
+KRIYATRACK_API_KEY=<api-key-backend>
+```
 
-| Field | Nilai |
-| --- | --- |
-| Email | `cutie@chiessewby.com` |
-| Username | `chiessewby` |
-| Password | `chiessewby2026` |
+Buka [http://localhost:3000](http://localhost:3000). Rute `/` mengarah ke `/dashboard`; bila belum ada sesi valid, pengguna dialihkan ke `/login`.
 
-Gunakan tombol **Isi akun demo** pada halaman login. Opsi **Ingat saya** menyimpan sesi hingga 30 hari; tanpa opsi tersebut sesi berlaku sampai tab ditutup.
+### Akun login
+
+Tidak ada akun demo bawaan. Login memakai akun nyata yang terdaftar di Supabase Auth backend (kredensial demo lama sudah tidak berlaku dan ditolak backend). Buat akun lewat repo backend:
+
+```bash
+node scripts/create-user.mjs <email> [password] [--role=admin|user]
+```
+
+Opsi **Ingat saya** menyimpan sesi hingga 30 hari; tanpa opsi tersebut cookie sesi berlaku sampai tab ditutup.
 
 ## Rute utama
 
 | Rute | Isi |
 | --- | --- |
 | `/login` | Autentikasi split-screen dengan pratinjau dashboard |
-| `/dashboard` | Halaman awal: KPI dengan filter rentang, Ringkasan Analitik AI, Analitik & Proyeksi (tren nominal/unit, kategori, reguler vs custom, proyeksi omzet), sebaran status, pesanan terbaru, tagihan jatuh tempo, kesiapan produksi, metode pembayaran |
-| `/pesanan` | Pusat Pesanan PO — tab **Semua pesanan**: tabel aktif, KPI ringkas, filter status/tanggal, pencarian, paginasi |
-| `/pesanan/baru` | Tab **Input baru** pada pusat Pesanan PO: kartu item berulang 4 field dengan validasi klien |
-| `/pelacakan` | Tab **Progres & pelunasan**: pembaruan status dan pelunasan pesanan aktif |
-| `/pelacakan/[id]` | Detail pesanan, stepper status, ringkasan pembayaran, riwayat status |
-| `/riwayat` | Tab **Riwayat selesai**: arsip pesanan selesai, omzet, dan filter tanggal |
-| `/alert` | Pusat notifikasi/peringatan otomatis (kritis, peringatan, info), dibuka dari lonceng di header |
-| `/pengaturan` | Profil pemilik, manajemen akun, dan konfigurasi sistem |
-| `/batch` | Form builder: buat batch Open PO dengan produk, harga, pertanyaan custom, dan tenggat sendiri |
-| `/form` | Form pemesanan umum (tanpa login) + daftar form batch yang sedang dibuka |
-| `/form?batch=<slug>` | Form pemesanan custom untuk satu batch (tanpa login), ditangani oleh satu halaman `/form` |
-| `/api/batches` | `GET` daftar batch (publik hanya batch terbuka); `POST` membuat batch (perlu sesi) |
-| `/api/batches/[id]` | `GET` detail batch, `PATCH` ubah pengaturan, `DELETE` hapus batch (perlu sesi) |
-| `/api/submissions` | `POST` menerima pengajuan form umum/batch; `GET` (perlu sesi) mengambil pengajuan yang belum diimpor |
-| `/api/submissions/ack` | `POST` menandai pengajuan sudah diimpor ke dashboard |
+| `/dashboard` | Halaman awal: KPI rentang tanggal, Ringkasan Analitik AI, grafik tren & kategori, sebaran status, pesanan terbaru, tagihan jatuh tempo, kesiapan produksi |
+| `/pesanan` | Pusat Pesanan PO — tab **Semua pesanan**: tabel aktif, KPI, filter status/tanggal, pencarian, paginasi |
+| `/pesanan/baru` | Tab **Input baru**: kartu item berulang (produk, size, warna, jumlah, harga) dengan validasi klien |
+| `/pelacakan` | Tab **Progres & pelunasan**: pembaruan status dan pencatatan pembayaran pesanan aktif |
+| `/pelacakan/[id]` | Detail pesanan, edit detail, stepper status, ringkasan pembayaran/DP, riwayat status, hapus |
+| `/riwayat` | Tab **Riwayat selesai**: arsip pesanan selesai dan filter tanggal |
+| `/riwayat/dihapus` | Tab **Dihapus**: arsip lokal pesanan yang pernah dihapus dari browser ini |
+| `/alert` | Pusat notifikasi/peringatan otomatis (kritis, peringatan, info) |
+| `/pengaturan` | Profil pemilik, sesi, preferensi, dan pintasan |
+| `/prediksi` | Dashboard analitik & prediksi (embed Streamlit) |
+| `/batch` | Form builder batch Open PO: produk, harga, opsi size/warna, pertanyaan custom, tenggat, status |
+| `/form` | Form pemesanan publik (tanpa login) untuk batch aktif |
+| `/form?batch=<slug>` | Form pemesanan custom satu batch (tanpa login) |
+
+### Route API internal
+
+| Route | Fungsi |
+| --- | --- |
+| `POST /api/auth/login` | Login ke backend, menyetel cookie HttpOnly `kt_access_token` & `kt_refresh_token` plus cookie penanda sesi |
+| `POST /api/auth/logout` | Revoke token di backend (best-effort) dan menghapus semua cookie sesi |
+| `GET/POST/PATCH/PUT/DELETE /api/backend/[...path]` | Proxy ke backend; hanya untuk sesi valid; menyuntik `X-API-Key`, meneruskan Bearer, auto-refresh token |
+| `POST /api/submissions` | Publik. Validasi isi & harga di server lalu meneruskan pesanan ke backend; mengembalikan error backend bila gagal |
+| `GET/POST /api/batches`, `GET/PATCH/DELETE /api/batches/[id]` | CRUD definisi batch (sementara memakai `.data/batches.json`; publik hanya melihat batch `open`) |
 
 ## Perilaku penting
 
-- **Proteksi rute:** layout grup `(app)` dan `proxy.ts` memeriksa cookie sesi lalu mengarahkan ke `/login` bila belum terautentikasi. Logout tersedia di sidebar.
-- **Tabel pesanan aktif:** semua pesanan berjalan tampil dalam tabel terstruktur dengan kolom kode, pelanggan, produk, tanggal, total, sisa, status, dan aksi. Paginasi 8 baris menjaga halaman tetap ringkas tanpa scroll panjang.
-- **Filter dropdown + tanggal/waktu:** status dipilih lewat dropdown, dilengkapi rentang `datetime-local` (dari/sampai), pengurutan, dan reset. Pencarian mencakup nama, produk, kode PO, dan kontak.
-- **Sidebar collapsible:** sidebar desktop dapat diciutkan menjadi ikon saja (76 px) atau dibuka penuh (264 px) dengan transisi halus. Preferensi disimpan di `localStorage` (`kriyatrack.sidebar.v1`). Di layar HP, navigasi memakai drawer overlay.
-- **Identitas visual:** hanya logo KriyaTrack yang dipakai sebagai brand utama. Ikon akun Gmail pemilik usaha (`cutie@chiessewby.com`) ditempatkan terpisah di bagian bawah sidebar dengan label **Akun Pemilik (Gmail)**.
-- **Validasi form:** identitas pelanggan diisi sekali; setiap kartu item wajib berisi **Nama Produk**, **Size**, **Varian Warna**, dan **Jumlah** (1–50). Catatan maksimal 500 karakter. Setiap kartu menjadi satu PO terpisah dengan identitas yang sama. Setelah disimpan, pesanan langsung muncul di tabel `/pesanan`.
-- **Form custom per batch:** menu **Form & Batch** menyimpan definisi tiap batch di `.data/batches.json` (khusus dev). Pemilik menentukan judul, slug tautan, tenggat, status, daftar produk + harga + opsi size/warna, serta pertanyaan custom (teks, teks panjang, angka, tanggal, atau dropdown). Opsi lama **Ukuran** dan **Warna pilihan** dimigrasikan ke opsi per produk. Tautan tiap batch berbentuk `/form?batch=<slug>`. Batch contoh **Open PO Desember 2026** dibuat otomatis saat penyimpanan masih kosong.
-- **Form publik umum:** `/form` bisa dibuka pelanggan tanpa login dan menampilkan daftar form batch yang sedang dibuka. Form umum memakai kartu item berulang; opsi produk/size/warna diambil dari batch `open` bila ada, jika tidak dari katalog dummy (`lib/catalog.ts`). Alamat pengiriman disatukan ke kolom catatan. Pembayaran tidak diisi di form; pelanggan boleh melampirkan gambar bukti pembayaran (opsional, dikompres di browser, dipakai untuk semua item). Satu item = satu `POST /api/submissions`, disimpan di `.data/submissions.json` (khusus dev lokal).
-- **Harga tidak dipercaya dari klien:** form umum memakai harga katalog; form batch memakai harga dari definisi batch di server. Payload harga dari browser diabaikan; produk, size, warna, jumlah, dan jawaban batch divalidasi ulang di server.
-- **Verifikasi DP:** pesanan dari form publik/batch masuk dengan DP Rp 0 dan diberi badge **Verifikasi DP** (tabel) / **Perlu verifikasi DP** (detail) selama bukti transfer belum dicocokkan. Pemilik mengisi nominal DP pada kartu **Ringkasan pembayaran** di `/pelacakan/[id]`; nominal dan waktunya tercatat di riwayat. Bukti pembayaran dibuka lewat lightbox di halaman yang sama (bukan tab `data:` baru).
-- **Sinkronisasi otomatis:** dashboard menarik pengajuan setiap 20 detik dan saat tab kembali fokus, lalu mengimpornya ke tabel dengan ID pengajuan sebagai ID pesanan agar tidak duplikat. Banner hijau menandai jumlah pesanan baru. Jawaban pertanyaan batch ikut tersimpan pada detail pesanan. Tombol **Tambah manual** di `/pesanan` tetap membuka form internal `/pesanan/baru`.
-- **Satu sumber opsi:** form manual `/pesanan/baru`, form umum `/form`, dan form batch memakai helper opsi yang sama. Saat ada batch `open`, ketiganya memakai produk, size, dan warna dari batch tersebut; jika tidak, memakai katalog. Pergantian sesi PO cukup dilakukan dari pengaturan batch.
-- **Share link:** tombol **Form publik** di header tabel dan kartu **Salin link** di `/pesanan/baru` memudahkan membagikan `origin/form`.
-- **Aturan status:** status maju berurutan `DP → Produksi → Pelunasan → Siap Kirim → Selesai`. Tombol ke `Siap Kirim` terkunci selama sisa pembayaran > Rp 0. Gunakan **Catat Pelunasan** untuk melunasi. Status `Selesai` memindahkan pesanan dari daftar aktif ke `/riwayat`.
-- **Alert otomatis:** kritis bila `Siap Kirim` masih bersisa tagihan; peringatan bila belum lunas > 3 hari, DP diam > 2 hari, produksi > 7 hari, atau menunggu pelunasan > 3 hari; info bila siap dikirim. Alert hilang sendiri setelah data diperbarui.
-- **Riwayat status:** setiap perubahan menambahkan entri status + timestamp (WIB) pada detail pesanan.
-- **Timestamp backup:** setiap pesanan memiliki `updatedAt` yang dipetakan ke kolom database `updated_at`; data lama tanpa field ini dimigrasikan otomatis saat dibaca.
-- **Penyimpanan data:** pesanan disimpan di `localStorage` (`kriyatrack.orders.v1`), dimulai dari 14 pesanan dummy (11 aktif + 3 selesai). Hapus item tersebut di DevTools untuk mengembalikan data awal. Bila kuota browser penuh (mis. banyak foto bukti), dashboard menampilkan peringatan agar data tidak hilang diam-diam.
-- **Struktur navigasi final:** sidebar hanya memuat 4 menu — **Dashboard**, **Pesanan PO**, **Form & Batch**, **Pengaturan**. Notifikasi pembayaran/pesanan baru ada di ikon lonceng header. Tidak ada menu Asisten AI terpisah; AI hanya hadir sebagai tombol gelembung melayang.
-- **Pesanan PO sebagai pusat:** tab **Semua pesanan / Input baru / Progres & pelunasan / Riwayat selesai** menggabungkan input, tracking, pelunasan, dan arsip dalam satu menu. Halaman detail tetap berada di `/pelacakan/[id]`.
-- **Analitik & Proyeksi:** proyeksi omzet dihitung lokal dari rata-rata omzet harian rentang terpilih (tanpa API eksternal) dan ditampilkan di dalam Dashboard, bukan menu tersendiri.
-- **Asisten AI (floating):** tombol gelembung **Asisten Analitik AI** menempel di layout bersama sehingga tersedia di semua halaman fitur; tidak ada tombol AI di area atas dan tidak ada menu/halaman Asisten terpisah. Pop-up ringkas ≈400 × 540 px di kanan bawah tanpa backdrop gelap. Tombol `⤢` di header (tersembunyi di layar < 768 px) mengembangkan jendela menjadi ≈740 px × 82vh dengan transisi halus, melebar ke kiri, gelembung responsif, dan prompt cepat yang wrap tanpa scroll horizontal; tombol berubah menjadi `⤡` untuk kembali. Riwayat chat tersimpan di `localStorage` (`kriyatrack.ai.chat.v1`) dan tetap ada saat berpindah halaman. Pertanyaan cepat menyesuaikan halaman aktif — tagihan tertunggak di Pesanan PO, kuota & periode di Form & Batch. Ringkasan dashboard di-cache lokal agar tidak dihitung ulang saat berpindah menu. Balasan AI saat ini berbasis aturan lokal; pemilih model OpenRouter masih berupa UI.
+- **Proteksi rute:** `proxy.ts`, layout `(app)`, dan seluruh route internal memerlukan cookie penanda sesi **dan** token HttpOnly yang disetel server saat login. Cookie penanda saja tidak cukup. Cookie HttpOnly tidak dapat ditulis JavaScript browser.
+- **Format kode PO:** dibuat backend dengan format `PO-<YYYYMMDD UTC>-<4 karakter alfanumerik>`.
+- **Aturan status:** maju berurutan `DP → Produksi → Pelunasan → Siap Kirim → Selesai`. Loncat maju boleh selama sisa pembayaran Rp 0; status tidak boleh mundur. Tombol ke `Siap Kirim` terkunci selama sisa pembayaran > Rp 0. Status `Selesai` memindahkan pesanan dari daftar aktif ke `/riwayat`.
+- **Pembayaran:** `DP / terbayar` dapat dinaikkan lewat detail pesanan atau **Catat Pelunasan**; nominal tidak dapat diturunkan dan tidak boleh melebihi total. Semua perubahan dikirim ke backend (`PATCH /api/v1/orders/:id/status`), lalu tampilan diperbarui dari respons backend.
+- **Edit & hapus:** edit detail memakai `PATCH /api/v1/orders/:id` dan tersembunyi untuk pesanan `Selesai`. Hapus memakai `DELETE /api/v1/orders/:id` (dengan `?force=true` untuk `Selesai`); data lokal baru dihapus setelah backend mengonfirmasi. Error backend ditampilkan di UI.
+- **Sinkronisasi:** dashboard mengambil daftar pesanan backend saat halaman dibuka, saat tab kembali fokus, dan setiap 20 detik; daftar backend menggantikan cache lokal. Bila backend tidak dapat dihubungi, cache lokal terakhir tetap ditampilkan.
+- **Form publik:** terbuka tanpa login. Opsi produk/size/warna diambil dari batch berstatus `open` bila ada, jika tidak dari katalog. Harga tidak dipercaya dari browser: form umum memakai harga katalog, form batch memakai harga definisi batch di server. Satu item = satu `POST /api/submissions`; pelanggan tidak mengunggah bukti pembayaran (field `proofImage` hanya untuk data lama). Pesanan masuk dengan DP Rp 0.
+- **Jawaban pertanyaan batch:** backend belum punya kolom batch/jawaban pada pesanan, sehingga jawaban digabung ke `notes` (dipotong maksimal 500 karakter) agar tetap tersimpan.
+- **Arsip dihapus:** karena backend menghapus permanen, jejak pesanan yang dihapus disimpan di `localStorage` browser yang melakukan penghapusan (`kriyatrack.deleted-orders.v1`, maksimal 100 entri) dan tidak tersinkron antar perangkat.
+- **Asisten AI:** tombol gelembung melayang di semua halaman fitur; riwayat chat di `localStorage` (`kriyatrack.ai.chat.v1`). Balasan dari backend; bila gagal memakai fallback aturan lokal. Badge model membaca `ai_model` dari `/api/v1/health` (fallback `z-ai/glm-5.3:free`).
+- **Alert otomatis:** kritis bila `Siap Kirim` masih bersisa tagihan; peringatan bila belum lunas > 3 hari, DP diam > 2 hari, produksi > 7 hari, atau menunggu pelunasan > 3 hari; info bila siap dikirim.
 
 ## Struktur singkat
 
 ```text
 app/
-  (app)/                # area internal terproteksi (shell + provider data)
-    dashboard/          # halaman ringkasan awal
-    batch/              # form builder batch custom
-    pesanan/            # tabel PO & form input
-    pelacakan/          # daftar & detail status
-    riwayat/            # arsip pesanan selesai
-    alert/              # pusat notifikasi/peringatan
-    pengaturan/         # profil, akun, dan konfigurasi sistem
-  api/batches/          # API definisi batch custom
-  api/submissions/      # API form publik + ack impor
-  form/                 # satu halaman form umum + batch via ?batch=<slug> (tanpa login)
-  login/                # halaman autentikasi (dipertahankan)
-components/             # shell, tabel, filter, form, batch builder, provider data
-lib/                    # tipe, katalog, batch, seed, filter, alert, format, sesi
-lib/server/             # penyimpanan batch & pengajuan form publik (dev)
+  (app)/                # area internal terproteksi (shell + OrdersProvider)
+    dashboard/          # ringkasan & analitik
+    batch/              # form builder batch
+    pesanan/            # tabel PO & input baru
+    pelacakan/          # daftar & detail status/pembayaran
+    riwayat/            # arsip selesai & arsip lokal dihapus
+    alert/              # pusat notifikasi
+    pengaturan/         # profil, sesi, preferensi
+    prediksi/           # embed Streamlit
+  api/
+    auth/               # login & logout (token HttpOnly)
+    backend/            # proxy ber-API key ke backend
+    batches/            # CRUD batch (penyimpanan sementara di server)
+    submissions/        # penerimaan form publik → backend orders
+  form/                 # form publik (tanpa login)
+  login/                # halaman login
+features/               # modul fitur: ai, alerts, analytics, auth, batches, dashboard, orders, public-form, settings
+shared/                 # komponen & util bersama (tipe, ikon, i18n, tema, sidebar)
+proxy.ts                # guard rute internal
 ```
 
 ## Skrip
@@ -102,6 +126,14 @@ npm run typecheck  # pemeriksaan TypeScript tanpa emit
 
 ## Deployment
 
-Proyek siap dideploy ke Vercel. Tidak ada environment variable wajib.
+Deploy ke Vercel dengan environment variable server-side:
 
-> **Catatan form publik:** penyimpanan pengajuan dan definisi batch memakai filesystem lokal (`.data/submissions.json` dan `.data/batches.json`) untuk tahap dev. Di Vercel filesystem bersifat read-only, jadi untuk produksi ganti `lib/server/submissions.ts` dan `lib/server/batches.ts` dengan database sungguhan (Supabase, Postgres, atau sejenisnya).
+- `KRIYATRACK_API_BASE_URL` — base URL backend Railway
+- `KRIYATRACK_API_KEY` — API key backend (jangan pakai prefix `NEXT_PUBLIC_`)
+
+## Keterbatasan yang diketahui
+
+- **Persistensi batch belum di backend.** Backend produksi belum memiliki `/api/v1/batches` (masih 404), sehingga definisi batch masih ditulis ke `.data/batches.json`. Di Vercel filesystem tidak persisten, jadi batch bisa hilang saat instance berganti. Perbaikan tuntas: backend menambahkan tabel `batches` di Supabase + route `/api/v1/batches`, lalu `app/api/batches*` di FE dialihkan ke proxy backend dan file `.data/batches.json` dihapus.
+- **Jawaban batch** saat ini disimpan di kolom `notes` pesanan (maks. 500 karakter). Setelah backend punya skema batch pada pesanan, jawaban bisa disimpan terstruktur.
+- **Arsip dihapus** hanya tersedia di browser yang menghapus dan dapat hilang bila data situs dibersihkan.
+- **Akun login** harus dibuat terlebih dahulu di Supabase Auth backend; tidak ada registrasi mandiri dari FE.
