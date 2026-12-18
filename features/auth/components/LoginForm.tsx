@@ -270,9 +270,9 @@ export function LoginForm() {
               {tr(locale, "Sistem internal chiessewby", "chiessewby internal system")}
             </span>
             <h1 className="mt-4 text-[30px] font-extrabold leading-[1.08] tracking-tight text-[#1F3044] dark:text-white sm:text-[34px]">
-              Selamat datang{" "}
+              {tr(locale, "Selamat datang", "Welcome")}{" "}
               <span className="bg-gradient-to-r from-[#263A50] via-[#526B78] to-[#B08A46] bg-clip-text text-transparent dark:from-[#F4F0E8] dark:via-[#E9D6A8] dark:to-[#D6B978]">
-                kembali.
+                {tr(locale, "kembali.", "back.")}
               </span>
             </h1>
             <p className="mt-2.5 max-w-[390px] text-[13px] leading-relaxed text-[#68798a] dark:text-zinc-400">
@@ -389,10 +389,6 @@ export function LoginForm() {
                 </span>
                 {tr(locale, "Ingat saya di perangkat ini", "Remember me on this device")}
               </label>
-              <span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#9a8a68] dark:text-[#D6B978]/80">
-                <span className="h-1 w-1 rounded-full bg-[#D6B978]" />
-                {tr(locale, "Akses tim inti", "Core team access")}
-              </span>
             </div>
 
             {feedback && (
