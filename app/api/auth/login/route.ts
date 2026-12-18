@@ -1,6 +1,12 @@
 ﻿import { NextResponse, type NextRequest } from "next/server";
 import { verifyPassword } from "@/features/auth/server/password";
 
+const DEV_DEMO = {
+  email: "demo@chiessewby.local",
+  username: "demo",
+  password: "demo12345",
+};
+
 export async function POST(request: NextRequest) {
   let body: { identifier?: string; password?: string };
 
@@ -15,6 +21,16 @@ export async function POST(request: NextRequest) {
 
   if (!identifier || !password) {
     return NextResponse.json({ ok: false, message: "Email/username dan password wajib diisi." }, { status: 400 });
+  }
+
+  // Akun demo lokal untuk development.
+  if (process.env.NODE_ENV !== "production") {
+    const demoMatch =
+      (identifier === DEV_DEMO.email || identifier === DEV_DEMO.username) &&
+      password === DEV_DEMO.password;
+    if (demoMatch) {
+      return NextResponse.json({ ok: true, identity: DEV_DEMO.email });
+    }
   }
 
   const expectedEmail = (process.env.TEST_USER_EMAIL ?? "").trim().toLowerCase();

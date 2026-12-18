@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -14,7 +14,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "chiessewby — Manajemen Pre-Order",
+  title: "chiessewby  Manajemen Pre-Order",
   description:
     "Sistem manajemen data pesanan dan pelacakan Pre-Order (PO) berbasis web untuk UMKM chiessewby.",
 };

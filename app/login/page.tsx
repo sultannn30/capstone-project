@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import { DashboardPreview } from "@/features/auth/components/DashboardPreview";
 import { LoginForm } from "@/features/auth/components/LoginForm";
 
