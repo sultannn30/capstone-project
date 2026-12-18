@@ -22,14 +22,14 @@ export function DashboardPreview() {
               <div className="flex items-center gap-2">
                 <div className="relative h-6 w-6 overflow-hidden rounded-md bg-[#F4F0E8]">
                   <Image
-                    src="/chiessewby-logo.jpg"
-                    alt="chiessewby"
+                    src="/kriyatrack-k-logo.png"
+                    alt="KriyaTrack"
                     fill
                     className="object-cover"
                   />
                 </div>
                 <span className="text-xs font-semibold tracking-tight">
-                  chiessewby
+                  KriyaTrack
                 </span>
               </div>
 
@@ -74,7 +74,7 @@ export function DashboardPreview() {
               <div className="flex items-center gap-2.5 px-0.5">
                 <div className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full bg-[#F4F0E8] ring-1 ring-white/25">
                   <Image
-                    src="/chiessewby-logo.jpg"
+                    src="/kriyatrack-k-logo.png"
                     alt="Cutie Manurung"
                     fill
                     className="object-cover"
@@ -97,7 +97,7 @@ export function DashboardPreview() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold text-zinc-900">
-                  Pesanan PO &bull; chiessewby
+                  Pesanan PO &bull; KriyaTrack
                 </p>
                 <p className="text-[10px] text-zinc-500">
                   Rekap custom &amp; progres pembayaran
@@ -209,3 +209,4 @@ export function DashboardPreview() {
     </section>
   );
 }
+

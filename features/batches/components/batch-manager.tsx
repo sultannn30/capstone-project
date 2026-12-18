@@ -535,7 +535,7 @@ export function BatchManager() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            chiessewby • Periode Open PO
+            KriyaTrack â€¢ Periode Open PO
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
             Form &amp; Batch
@@ -720,7 +720,7 @@ export function BatchManager() {
                   {batch.deadline
                     ? `Tutup ${formatShortDate(batch.deadline)}`
                     : "Tanpa tenggat"}
-                  {" • "}
+                  {" â€¢ "}
                   diperbarui {formatShortDate(batch.updatedAt)}
                 </p>
 
@@ -1007,7 +1007,7 @@ export function BatchManager() {
                                 sizes: event.target.value,
                               })
                             }
-                            placeholder="S, M, L, XL — atau All Size"
+                            placeholder="S, M, L, XL â€” atau All Size"
                             className="min-h-[54px] w-full resize-y rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:outline-none focus:ring-2 focus:ring-forest/10"
                           />
                           <ErrorText
@@ -1223,7 +1223,7 @@ export function BatchManager() {
                     className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest px-3.5 text-[11px] font-semibold text-white transition hover:bg-forest-700 disabled:opacity-60"
                   >
                     {saving ? (
-                      "Menyimpan…"
+                      "Menyimpanâ€¦"
                     ) : (
                       <>
                         <CheckIcon className="h-3.5 w-3.5" />
@@ -1240,3 +1240,4 @@ export function BatchManager() {
     </div>
   );
 }
+

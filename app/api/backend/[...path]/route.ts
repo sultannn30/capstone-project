@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const BASE_URL = process.env.KRIYATRACK_API_BASE_URL;
-const API_KEY = process.env.KRIYATRACK_API_KEY;
+const BASE_URL = process.env.KRIYATRACK_API_BASE_URL || process.env.BACKEND_URL;
+const API_KEY = process.env.KRIYATRACK_API_KEY || process.env.BACKEND_API_KEY;
 
 async function handler(
   req: NextRequest,

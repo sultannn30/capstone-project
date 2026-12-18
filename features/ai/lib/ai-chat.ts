@@ -1,4 +1,4 @@
-﻿import {
+import {
   computeDueInvoices,
   getAiSummaryCached,
   totalOrderValue,
@@ -299,7 +299,7 @@ export function generateReply(raw: string, ctx: AiChatContext): string {
   }
 
   if (/(halo|hai|selamat|hello|hey)/.test(q)) {
-    return "Halo! Saya siap menjawab pertanyaan tentang data chiessewby.";
+    return "Halo! Saya siap menjawab pertanyaan tentang data KriyaTrack.";
   }
 
   for (const item of ctx.summary.items) {

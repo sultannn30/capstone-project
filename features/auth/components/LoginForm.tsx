@@ -88,7 +88,7 @@ export function LoginForm() {
     <section className="flex flex-col justify-center bg-white px-6 py-10 transition-colors dark:bg-[#111922] sm:px-12">
       <div className="mx-auto w-full max-w-[360px]">
         <div className="mb-8 flex items-center justify-between gap-3">
-          <p className="text-[11px] font-medium tracking-wide text-zinc-400 dark:text-zinc-500">chiessewby</p>
+          <p className="text-[11px] font-medium tracking-wide text-zinc-400 dark:text-zinc-500">KriyaTrack</p>
           <div className="flex items-center gap-2">
             <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-700 dark:bg-[#18212b]" aria-label={tr(locale, "Pilih bahasa", "Language")}>
               <button type="button" onClick={() => setLocale("id")} aria-pressed={locale === "id"} className={`rounded-md px-2 py-1 text-[10px] font-semibold transition ${locale === "id" ? "bg-white text-zinc-900 shadow-sm dark:bg-[#263A50] dark:text-white" : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"}`}>ID</button>
@@ -101,8 +101,8 @@ export function LoginForm() {
         </div>
 
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="relative mb-4 h-20 w-28 overflow-hidden rounded-2xl bg-[#F4F0E8] ring-1 ring-zinc-200/70 dark:bg-[#1d2833] dark:ring-zinc-700">
-            <Image src="/chiessewby-logo.jpg" alt="chiessewby by cutie manurung" fill priority className="object-contain p-1" />
+          <div className="relative mb-4 h-14 w-14 overflow-hidden">
+            <Image src="/kriyatrack-k-logo.png" alt="KriyaTrack" fill priority className="object-contain" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{tr(locale, "Masuk", "Sign in")}</h1>
           <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">{tr(locale, "Silakan masukkan detail login Anda di bawah ini.", "Enter your login details below.")}</p>

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -141,13 +141,13 @@ function SidebarContent({
             collapsed ? "justify-center gap-0" : "gap-3"
           }`}
         >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cream shadow-sm">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center">
             <Image
               src="/kriyatrack-k-logo.png"
               alt="KriyaTrack"
               width={30}
               height={30}
-              className="h-[26px] w-[26px] object-contain"
+              className="h-8 w-8 object-contain"
             />
           </span>
           <span
@@ -424,7 +424,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 hidden h-12 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/95 px-6 backdrop-blur print:hidden dark:border-zinc-800 dark:bg-[#141c24]/95 lg:flex xl:px-8">
           <div className="flex min-w-0 items-center gap-2 text-[11px]">
-            <span className="font-semibold text-forest">chiessewby</span>
+            <span className="font-semibold text-forest">KriyaTrack</span>
             <span className="text-zinc-300">/</span>
             <span className="truncate text-zinc-500">{headerTitle}</span>
           </div>
@@ -465,13 +465,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-forest px-4 py-3 text-white print:hidden lg:hidden">
           <Link href="/dashboard" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cream">
+            <span className="flex h-7 w-7 items-center justify-center">
               <Image
                 src="/kriyatrack-k-logo.png"
                 alt="KriyaTrack"
                 width={22}
                 height={22}
-                className="h-5 w-5 object-contain"
+                className="h-7 w-7 object-contain"
               />
             </span>
             <span className="text-sm font-bold tracking-tight">KriyaTrack</span>
@@ -694,5 +694,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
 
 

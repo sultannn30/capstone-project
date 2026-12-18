@@ -14,7 +14,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "chiessewby  Manajemen Pre-Order",
+  title: "KriyaTrack  Manajemen Pre-Order",
   description:
     "Sistem manajemen data pesanan dan pelacakan Pre-Order (PO) berbasis web untuk UMKM chiessewby.",
 };
@@ -46,3 +46,4 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     </html>
   );
 }
+

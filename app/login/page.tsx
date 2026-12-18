@@ -3,7 +3,7 @@ import { DashboardPreview } from "@/features/auth/components/DashboardPreview";
 import { LoginForm } from "@/features/auth/components/LoginForm";
 
 export const metadata: Metadata = {
-  title: "Masuk | chiessewby",
+  title: "Masuk | KriyaTrack",
   description:
     "Sistem manajemen data pesanan dan pelacakan Pre-Order (PO) berbasis web untuk UMKM chiessewby.",
 };
@@ -16,3 +16,4 @@ export default function LoginPage() {
     </main>
   );
 }
+

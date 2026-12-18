@@ -366,7 +366,7 @@ export function HistoryListView() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[860px] border-collapse text-left">
                 <caption className="sr-only">
-                  Riwayat pesanan chiessewby yang sudah selesai
+                  Riwayat pesanan KriyaTrack yang sudah selesai
                 </caption>
                 <thead>
                   <tr className="border-b border-zinc-100 bg-[#F4F0E8/70] text-[10px] uppercase tracking-[0.1em] text-zinc-500">

@@ -2,7 +2,7 @@
 
 export function verifyPassword(input: string, stored: string) {
   const parts = stored.split("$");
-  if (parts.length !== 7 || parts[0] !== "scrypt") return false;
+  if (parts.length !== 6 || parts[0] !== "scrypt") return false;
 
   const [, nRaw, rRaw, pRaw, saltB64, hashB64] = parts;
   const N = Number(nRaw);

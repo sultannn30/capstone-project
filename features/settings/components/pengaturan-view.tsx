@@ -72,7 +72,7 @@ export function PengaturanView() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            chiessewby â€¢ Preferensi aplikasi
+            KriyaTrack • Preferensi aplikasi
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
             {tr(locale, "Pengaturan", "Settings")}
@@ -226,5 +226,6 @@ export function PengaturanView() {
     </div>
   );
 }
+
 
 

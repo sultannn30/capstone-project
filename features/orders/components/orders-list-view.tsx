@@ -247,7 +247,7 @@ export function OrdersListView() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            {tr(locale, "chiessewby • Sesi Open PO", "chiessewby • Open PO Session")}
+            {tr(locale, "KriyaTrack • Sesi Open PO", "KriyaTrack • Open PO Session")}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
             {tr(locale, "Pesanan PO", "PO Orders")}
@@ -481,7 +481,7 @@ export function OrdersListView() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] border-collapse text-left">
                 <caption className="sr-only">
-                  Daftar pesanan aktif chiessewby beserta status dan sisa
+                  Daftar pesanan aktif KriyaTrack beserta status dan sisa
                   pembayaran
                 </caption>
                 <thead>
