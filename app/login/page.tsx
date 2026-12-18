@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="grid min-h-screen w-full grid-cols-1 bg-white lg:grid-cols-2">
+    <main className="grid min-h-screen w-full grid-cols-1 bg-white dark:bg-[#111922] lg:grid-cols-2">
       <LoginForm />
       <DashboardPreview />
     </main>

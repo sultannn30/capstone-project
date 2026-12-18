@@ -136,6 +136,11 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
 
   function handleMarkPaid() {
     if (!order) return;
+    const confirmed = window.confirm(
+      `Catat pelunasan sebesar ${formatCurrency(remaining)} untuk pesanan ini? Tindakan ini akan menandai pembayaran lunas.`,
+    );
+    if (!confirmed) return;
+
     markPaid(order.id);
     setMessage({
       type: "success",

@@ -1,9 +1,3 @@
-export const DEMO_ACCOUNT = {
-  email: "cutie@chiessewby.com",
-  username: "chiessewby",
-  password: "chiessewby2026",
-} as const;
-
 export const PREVIEW_SIDEBAR_ITEMS = [
   "Dashboard",
   "Pesanan PO",

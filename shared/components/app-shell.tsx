@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -12,8 +12,9 @@ import {
 } from "react";
 import { buildOrderAlerts } from "@/features/alerts/lib/alerts";
 import { setLocale, tr, useLocale, type Locale } from "@/shared/lib/i18n";
+import { toggleTheme, useTheme } from "@/shared/lib/theme";
 import { isCompletedOrder } from "@/features/orders/lib/orders";
-import { OWNER_PROFILE } from "@/features/auth/lib/owner";
+import { getOwnerProfile } from "@/features/auth/lib/owner";
 import { endSession } from "@/features/auth/lib/session";
 import {
   getSidebarServerSnapshot,
@@ -116,6 +117,8 @@ function SidebarContent({
   onLogout,
   onToggleCollapsed,
 }: SidebarContentProps) {
+  const owner = getOwnerProfile();
+
   function badgeValue(kind?: NavBadge): number {
     if (kind === "orders") return activeOrdersCount;
     if (kind === "alerts") return alertsCount;
@@ -133,7 +136,7 @@ function SidebarContent({
           href="/dashboard"
           onClick={onNavigate}
           title={collapsed ? "KriyaTrack" : undefined}
-          aria-label={collapsed ? "KriyaTrack — Dashboard" : undefined}
+          aria-label={collapsed ? "KriyaTrack â€” Dashboard" : undefined}
           className={`flex min-w-0 items-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60 ${
             collapsed ? "justify-center gap-0" : "gap-3"
           }`}
@@ -291,7 +294,7 @@ function SidebarContent({
             }`}
           >
             <span
-              title={`${OWNER_PROFILE.name} — ${OWNER_PROFILE.email}`}
+              title={`${owner.name} — ${owner.email}`}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-forest shadow-sm"
             >
               <MailIcon className="h-4 w-4" />
@@ -303,10 +306,10 @@ function SidebarContent({
                   {tr(locale, "Akun Pemilik (Gmail)", "Owner Account (Gmail)")}
                 </p>
                 <p className="truncate text-[11px] font-semibold text-white">
-                  {OWNER_PROFILE.name}
+                  {owner.name}
                 </p>
                 <p className="truncate text-[9px] text-white/45">
-                  {OWNER_PROFILE.email}
+                  {owner.email}
                 </p>
               </div>
             )}
@@ -342,6 +345,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const locale = useLocale();
+  const theme = useTheme();
   const {
     orders,
     importNotice,
@@ -350,6 +354,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     dismissStorageWarning,
   } = useOrders();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const collapsed = useSyncExternalStore(
     subscribeSidebar,
     getSidebarSnapshot,
@@ -361,7 +366,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     [orders],
   );
 
-  const alertsCount = useMemo(() => buildOrderAlerts(orders).length, [orders]);
+  const alerts = useMemo(() => buildOrderAlerts(orders), [orders]);
+  const alertsCount = alerts.length;
+  const owner = getOwnerProfile();
 
   const activeNav = NAV_ITEMS.find((item) => item.isActive(pathname));
   const headerTitle = activeNav
@@ -371,10 +378,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     : "Dashboard";
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !notifOpen) return;
 
     function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setNotifOpen(false);
+      }
     }
 
     const previousOverflow = document.body.style.overflow;
@@ -385,7 +395,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKey);
     };
-  }, [menuOpen]);
+  }, [menuOpen, notifOpen]);
 
   function handleLogout() {
     endSession();
@@ -412,21 +422,36 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 hidden h-12 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/95 px-6 backdrop-blur print:hidden lg:flex xl:px-8">
+        <header className="sticky top-0 z-30 hidden h-12 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/95 px-6 backdrop-blur print:hidden dark:border-zinc-800 dark:bg-[#141c24]/95 lg:flex xl:px-8">
           <div className="flex min-w-0 items-center gap-2 text-[11px]">
             <span className="font-semibold text-forest">chiessewby</span>
             <span className="text-zinc-300">/</span>
             <span className="truncate text-zinc-500">{headerTitle}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
-            <span className="rounded-full bg-cream px-2.5 py-1 text-[10px] font-medium text-forest/70">
+            <span className="rounded-full bg-cream px-2.5 py-1 text-[10px] font-medium text-forest/70 dark:bg-[#1d2833] dark:text-zinc-300">
               {activeOrdersCount} PO aktif
             </span>
-            <Link
-              href="/alert"
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? tr(locale, "Mode terang", "Light mode") : tr(locale, "Mode gelap", "Dark mode")}
+              title={theme === "dark" ? tr(locale, "Mode terang", "Light mode") : tr(locale, "Mode gelap", "Dark mode")}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-forest transition hover:border-forest/30 hover:bg-cream/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/20 dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-200"
+            >
+              {theme === "dark" ? (
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path strokeLinecap="round" d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.55 1.55M17.55 17.55l1.55 1.55M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.55-1.55M17.55 6.45l1.55-1.55" /></svg>
+              ) : (
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M21 12.8A9 9 0 1111.2 3a7 7 0 109.8 9.8z" /></svg>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setNotifOpen(true)}
               aria-label={`Buka Notifikasi${alertsCount > 0 ? ` (${alertsCount})` : ""}`}
+              aria-expanded={notifOpen}
               title={tr(locale, "Notifikasi", "Notifications")}
-              className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-forest transition hover:border-forest/30 hover:bg-cream/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/20"
+              className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-forest transition hover:border-forest/30 hover:bg-cream/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/20 dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-200"
             >
               <BellIcon className="h-4 w-4" />
               {alertsCount > 0 && (
@@ -434,7 +459,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {alertsCount > 9 ? "9+" : alertsCount}
                 </span>
               )}
-            </Link>
+            </button>
           </div>
         </header>
 
@@ -460,12 +485,26 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               {locale.toUpperCase()}
             </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? tr(locale, "Mode terang", "Light mode") : tr(locale, "Mode gelap", "Dark mode")}
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/15"
+            >
+              {theme === "dark" ? (
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path strokeLinecap="round" d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.55 1.55M17.55 17.55l1.55 1.55M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.55-1.55M17.55 6.45l1.55-1.55" /></svg>
+              ) : (
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M21 12.8A9 9 0 1111.2 3a7 7 0 109.8 9.8z" /></svg>
+              )}
+            </button>
             <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white/70">
               {activeOrdersCount} PO aktif
             </span>
-            <Link
-              href="/alert"
+            <button
+              type="button"
+              onClick={() => setNotifOpen(true)}
               aria-label={`Buka Notifikasi${alertsCount > 0 ? ` (${alertsCount})` : ""}`}
+              aria-expanded={notifOpen}
               className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/15"
             >
               <BellIcon className="h-5 w-5" />
@@ -474,7 +513,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {alertsCount > 9 ? "9+" : alertsCount}
                 </span>
               )}
-            </Link>
+            </button>
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
@@ -487,7 +526,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="min-w-0 flex-1">
+        <main className="min-w-0 flex-1 bg-[#FAFAF8] dark:bg-[#111922]">
           <div className="w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             {importNotice ? (
               <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[11px] text-emerald-900">
@@ -541,6 +580,83 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
+      {notifOpen && (
+        <div className="fixed inset-0 z-50">
+          <button
+            type="button"
+            aria-label={tr(locale, "Tutup notifikasi", "Close notifications")}
+            onClick={() => setNotifOpen(false)}
+            className="absolute inset-0 bg-transparent"
+          />
+          <aside
+            role="dialog"
+            aria-modal="false"
+            aria-label={tr(locale, "Notifikasi", "Notifications")}
+            className="absolute right-3 top-14 flex max-h-[70vh] w-[340px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-[#141c24] sm:right-4 lg:top-14"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+              <div>
+                <p className="text-sm font-semibold text-forest dark:text-zinc-100">{tr(locale, "Notifikasi", "Notifications")}</p>
+                <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                  {alertsCount > 0
+                    ? tr(locale, `${alertsCount} alert perlu perhatian`, `${alertsCount} alerts need attention`)
+                    : tr(locale, "Tidak ada alert saat ini", "No alerts right now")}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotifOpen(false)}
+                aria-label={tr(locale, "Tutup", "Close")}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3">
+              {alerts.length === 0 ? (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3 text-[11px] text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+                  {tr(locale, "Semua pesanan aman. Tidak ada notifikasi yang perlu ditindaklanjuti.", "All orders look good. No notifications need action.")}
+                </div>
+              ) : (
+                <ul className="space-y-2">
+                  {alerts.map((alert) => (
+                    <li key={alert.id}>
+                      <Link
+                        href={alert.actionHref}
+                        onClick={() => setNotifOpen(false)}
+                        className="block rounded-xl border border-zinc-200 bg-white px-3 py-2.5 transition hover:border-forest/25 hover:bg-cream/30 dark:border-zinc-800 dark:bg-[#18212b] dark:hover:bg-[#1d2833]"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <span className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${alert.severity === "critical" ? "bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-300" : alert.severity === "warning" ? "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300" : "bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"}`}>
+                            <AlertIcon className="h-3.5 w-3.5" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-100">{alert.title}</p>
+                            <p className="mt-0.5 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">{alert.description}</p>
+                            <p className="mt-1 font-mono text-[9px] text-zinc-400 dark:text-zinc-500">{alert.orderCode} Â· {alert.customerName}</p>
+                          </div>
+                        </div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
+              <Link
+                href="/alert"
+                onClick={() => setNotifOpen(false)}
+                className="inline-flex h-9 w-full items-center justify-center rounded-lg border border-zinc-200 bg-white text-[11px] font-semibold text-zinc-700 transition hover:border-forest/25 hover:text-forest dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-200 dark:hover:text-white"
+              >
+                {tr(locale, "Buka halaman notifikasi", "Open notifications page")}
+              </Link>
+            </div>
+          </aside>
+        </div>
+      )}
+
       {menuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <button
@@ -578,3 +694,5 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+

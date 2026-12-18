@@ -110,9 +110,10 @@ export function OrderItemCard({
   const sizes = batchSizes.length > 0 ? batchSizes : [...STANDARD_SIZES];
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-3.5 sm:p-4">
+    <fieldset className="m-0 min-w-0 rounded-xl border border-zinc-200 bg-white p-3.5 sm:p-4">
+      <legend className="sr-only">Item pesanan {index + 1}</legend>
       {showHeader && (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2" aria-hidden="true">
           <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-forest">
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-cream font-mono text-[9px]">
               {index + 1}
@@ -203,7 +204,7 @@ export function OrderItemCard({
           <FieldError id={`${id("quantity")}-error`} message={error("quantity")} />
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 }
 

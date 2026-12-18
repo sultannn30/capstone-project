@@ -1,11 +1,11 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { setLocale, tr, useLocale } from "@/shared/lib/i18n";
 import { SESSION_LABEL } from "@/features/orders/lib/orders";
-import { OWNER_PROFILE } from "@/features/auth/lib/owner";
+import { getOwnerProfile } from "@/features/auth/lib/owner";
 import { endSession } from "@/features/auth/lib/session";
 import {
   BellIcon,
@@ -57,6 +57,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 export function PengaturanView() {
+  const owner = getOwnerProfile();
   const locale = useLocale();
   const router = useRouter();
   const { orders } = useOrders();
@@ -71,7 +72,7 @@ export function PengaturanView() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            chiessewby • Preferensi aplikasi
+            chiessewby â€¢ Preferensi aplikasi
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest sm:text-[28px]">
             {tr(locale, "Pengaturan", "Settings")}
@@ -98,26 +99,26 @@ export function PengaturanView() {
         >
           <div className="flex items-center gap-3 rounded-xl bg-[#F4F0E8/70] p-3">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-forest text-sm font-bold text-white">
-              {OWNER_PROFILE.initials}
+              {owner.initials}
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-forest">
-                {OWNER_PROFILE.name}
+                {owner.name}
               </p>
               <p className="truncate text-[11px] text-zinc-500">
-                {OWNER_PROFILE.role} • {OWNER_PROFILE.business}
+                {owner.role} â€¢ {owner.business}
               </p>
             </div>
           </div>
           <div className="mt-2">
-            <InfoRow label={tr(locale, "Email", "Email")} value={OWNER_PROFILE.email} />
+            <InfoRow label={tr(locale, "Email", "Email")} value={owner.email} />
             <InfoRow
               label={tr(locale, "Bisnis", "Business")}
-              value={OWNER_PROFILE.business}
+              value={owner.business}
             />
             <InfoRow
               label={tr(locale, "Peran", "Role")}
-              value={OWNER_PROFILE.role}
+              value={owner.role}
             />
           </div>
         </SectionCard>
@@ -137,7 +138,7 @@ export function PengaturanView() {
           />
           <InfoRow
             label={tr(locale, "Email akun", "Account email")}
-            value={OWNER_PROFILE.email}
+            value={owner.email}
           />
           <div className="mt-3 flex flex-wrap gap-2">
             <button
@@ -225,3 +226,5 @@ export function PengaturanView() {
     </div>
   );
 }
+
+
