@@ -16,7 +16,6 @@ import {
   isCompletedOrder,
   orderTotal,
   remainingBalance,
-  SESSION_LABEL,
 } from "@/features/orders/lib/orders";
 import {
   ACTIVE_STATUSES,
@@ -58,11 +57,11 @@ const STATUS_BAR_COLORS: Record<OrderStatus, string> = {
   Selesai: "bg-emerald-500",
 };
 
-const RANGE_OPTIONS: { key: DashboardRangeKey; label: string }[] = [
-  { key: "session", label: "Sesi Aktif" },
-  { key: 7, label: "7 Hari" },
-  { key: 30, label: "30 Hari" },
-  { key: 90, label: "90 Hari" },
+const RANGE_OPTIONS: { key: DashboardRangeKey; label: string; labelEn: string }[] = [
+  { key: "session", label: "Sesi Aktif", labelEn: "Active Session" },
+  { key: 7, label: "7 Hari", labelEn: "7 Days" },
+  { key: 30, label: "30 Hari", labelEn: "30 Days" },
+  { key: 90, label: "90 Hari", labelEn: "90 Days" },
 ];
 
 type MetricCardProps = {
@@ -155,6 +154,7 @@ function ProjectionStat({
 }
 
 function RecentOrderRow({ order }: { order: Order }) {
+  const locale = useLocale();
   return (
     <li>
       <Link
@@ -177,7 +177,7 @@ function RecentOrderRow({ order }: { order: Order }) {
             {formatCurrency(orderTotal(order))}
           </p>
           <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
-            {formatDate(order.createdAt)} • {formatTime(order.createdAt)}
+            {formatDate(order.createdAt, locale)} • {formatTime(order.createdAt, locale)}
           </p>
         </div>
         <StatusPill status={order.status} />
@@ -323,7 +323,7 @@ export function DashboardView() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            KriyaTrack • {SESSION_LABEL}
+            {tr(locale, "KriyaTrack • Sesi Open PO • Desember 2026", "KriyaTrack • Open PO Session • December 2026")}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest dark:text-zinc-100 sm:text-[28px]">
             Dashboard
@@ -377,7 +377,7 @@ export function DashboardView() {
                   : "border-zinc-200 bg-white text-zinc-600 hover:border-forest/30 hover:text-forest dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-white"
               }`}
             >
-              {option.label}
+              {tr(locale, option.label, option.labelEn)}
             </button>
           );
         })}
@@ -400,8 +400,14 @@ export function DashboardView() {
           accent={activeOrders.length > 0}
           comparison={comparisonActiveCount}
           meta={[
-            { label: "Total unit produk", value: formatNumber(activeUnits) },
-            { label: "Rata-rata nilai transaksi", value: formatCurrency(avgActiveValue) },
+            {
+              label: tr(locale, "Total unit produk", "Total product units"),
+              value: formatNumber(activeUnits),
+            },
+            {
+              label: tr(locale, "Rata-rata nilai transaksi", "Average order value"),
+              value: formatCurrency(avgActiveValue),
+            },
           ]}
         />
         <MetricCard
@@ -410,8 +416,14 @@ export function DashboardView() {
           icon={<CheckIcon className="h-4 w-4" />}
           comparison={comparisonActiveValue}
           meta={[
-            { label: "Total unit produk", value: formatNumber(activeUnits) },
-            { label: "Rata-rata nilai transaksi", value: formatCurrency(avgActiveValue) },
+            {
+              label: tr(locale, "Total unit produk", "Total product units"),
+              value: formatNumber(activeUnits),
+            },
+            {
+              label: tr(locale, "Rata-rata nilai transaksi", "Average order value"),
+              value: formatCurrency(avgActiveValue),
+            },
           ]}
         />
         <MetricCard
@@ -421,8 +433,14 @@ export function DashboardView() {
           accent={outstanding > 0}
           comparison={comparisonOutstanding}
           meta={[
-            { label: "Total unit produk", value: formatNumber(activeUnits) },
-            { label: "Rata-rata sisa tagihan", value: formatCurrency(avgOutstanding) },
+            {
+              label: tr(locale, "Total unit produk", "Total product units"),
+              value: formatNumber(activeUnits),
+            },
+            {
+              label: tr(locale, "Rata-rata sisa tagihan", "Average outstanding balance"),
+              value: formatCurrency(avgOutstanding),
+            },
           ]}
         />
         <MetricCard
@@ -431,8 +449,14 @@ export function DashboardView() {
           icon={<CheckIcon className="h-4 w-4" />}
           comparison={comparisonCompletedCount}
           meta={[
-            { label: "Total unit produk", value: formatNumber(completedUnits) },
-            { label: "Rata-rata nilai transaksi", value: formatCurrency(avgCompletedValue) },
+            {
+              label: tr(locale, "Total unit produk", "Total product units"),
+              value: formatNumber(completedUnits),
+            },
+            {
+              label: tr(locale, "Rata-rata nilai transaksi", "Average order value"),
+              value: formatCurrency(avgCompletedValue),
+            },
           ]}
         />
       </div>
@@ -447,10 +471,14 @@ export function DashboardView() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
-                  Analitik &amp; Proyeksi
+                  {tr(locale, "Analitik & Proyeksi", "Analytics & Projection")}
                 </h2>
                 <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
-                  Tren penjualan, kontribusi kategori, dan proyeksi omzet.
+                  {tr(
+                    locale,
+                    "Tren penjualan, kontribusi kategori, dan proyeksi omzet.",
+                    "Sales trends, category contribution, and revenue projections.",
+                  )}
                 </p>
               </div>
               <div className="flex shrink-0 gap-1 rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-700 dark:bg-[#141c24]">
@@ -463,7 +491,7 @@ export function DashboardView() {
                       : "text-zinc-500 hover:text-forest dark:text-zinc-400 dark:hover:text-white"
                   }`}
                 >
-                  Nominal
+                  {tr(locale, "Nominal", "Amount")}
                 </button>
                 <button
                   type="button"
@@ -474,7 +502,7 @@ export function DashboardView() {
                       : "text-zinc-500 hover:text-forest dark:text-zinc-400 dark:hover:text-white"
                   }`}
                 >
-                  Unit
+                  {tr(locale, "Unit", "Units")}
                 </button>
               </div>
             </div>
@@ -498,7 +526,7 @@ export function DashboardView() {
                       : "text-zinc-500 hover:text-forest dark:text-zinc-400 dark:hover:text-white"
                   }`}
                 >
-                  Porsi pendapatan
+                  {tr(locale, "Porsi pendapatan", "Revenue share")}
                 </button>
                 <button
                   type="button"
@@ -509,7 +537,7 @@ export function DashboardView() {
                       : "text-zinc-500 hover:text-forest dark:text-zinc-400 dark:hover:text-white"
                   }`}
                 >
-                  Reguler vs Custom
+                  {tr(locale, "Reguler vs Custom", "Regular vs Custom")}
                 </button>
               </div>
               <div className="mt-2 rounded-xl bg-[#F4F0E8/70] p-3 dark:bg-[#1d2833]/70">
@@ -541,7 +569,11 @@ export function DashboardView() {
               <ProjectionStat
                 label={tr(locale, "Rata-rata per hari", "Daily average")}
                 value={formatCurrency(projection.dailyAverage)}
-                hint={`${projection.daysAnalyzed} hari dianalisis`}
+                hint={tr(
+                  locale,
+                  `${projection.daysAnalyzed} hari dianalisis`,
+                  `${projection.daysAnalyzed} ${projection.daysAnalyzed === 1 ? "day" : "days"} analyzed`,
+                )}
               />
               <ProjectionStat
                 label={tr(locale, "Proyeksi 30 hari", "30-day projection")}
@@ -559,7 +591,7 @@ export function DashboardView() {
             <p className="mt-3 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">
               {projection.note}
               {projection.growthText
-                ? ` ${projection.growthText} (laju harian).`
+                ? ` ${projection.growthText} (${tr(locale, "laju harian", "daily run rate")}).`
                 : ""}
             </p>
           </section>
@@ -595,18 +627,21 @@ export function DashboardView() {
               </ul>
             ) : (
               <p className="mt-6 rounded-xl border border-dashed border-zinc-200 px-3 py-6 text-center text-[11px] text-zinc-400 dark:border-zinc-700 dark:text-zinc-500">
-                Belum ada pesanan aktif. Tambahkan pesanan atau bagikan form
-                publik.
+                {tr(
+                  locale,
+                  "Belum ada pesanan aktif. Tambahkan pesanan atau bagikan form publik.",
+                  "No active orders yet. Add an order or share the public form.",
+                )}
               </p>
             )}
 
             <div className="mt-4 rounded-xl bg-[#F4F0E8/70] px-3 py-2.5 dark:bg-[#1d2833]/70">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
-                  Sebaran status
+                  {tr(locale, "Sebaran status", "Status distribution")}
                 </p>
                 <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
-                  {activeOrders.length} aktif
+                  {tr(locale, `${activeOrders.length} aktif`, `${activeOrders.length} active`)}
                 </span>
               </div>
               <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white dark:bg-zinc-800">
@@ -620,7 +655,7 @@ export function DashboardView() {
                       style={{
                         width: `${(count / activeOrders.length) * 100}%`,
                       }}
-                      title={`${status}: ${count}`}
+                      title={`${statusLabel(status, locale)}: ${count}`}
                     />
                   );
                 })}
@@ -644,11 +679,14 @@ export function DashboardView() {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
-                  Tagihan jatuh tempo
+                  {tr(locale, "Tagihan jatuh tempo", "Due invoices")}
                 </h2>
                 <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
-                  Pesanan aktif berjalan dengan sisa tagihan, terurut dari
-                  yang tertunggak paling lama.
+                  {tr(
+                    locale,
+                    "Pesanan aktif berjalan dengan sisa tagihan, terurut dari yang tertunggak paling lama.",
+                    "Active orders with an outstanding balance, oldest overdue first.",
+                  )}
                 </p>
               </div>
             </div>
@@ -673,7 +711,11 @@ export function DashboardView() {
                         {formatCurrency(item.remaining)}
                       </p>
                       <p className="text-[10px] text-amber-700 dark:text-amber-300/80">
-                        {item.days} hari menunggu
+                        {tr(
+                          locale,
+                          `${item.days} hari menunggu`,
+                          `${item.days} ${item.days === 1 ? "day" : "days"} waiting`,
+                        )}
                       </p>
                     </div>
                   </li>
@@ -682,7 +724,7 @@ export function DashboardView() {
             ) : (
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
                 <CheckIcon className="h-4 w-4 shrink-0" />
-                Semua tagihan sudah lunas.
+                {tr(locale, "Semua tagihan sudah lunas.", "All balances are settled.")}
               </div>
             )}
           </section>
@@ -711,7 +753,11 @@ export function DashboardView() {
                         {item.product}
                       </p>
                       <p className="text-[10px] text-zinc-400">
-                        {item.orders} pesanan
+                        {tr(
+                          locale,
+                          `${item.orders} pesanan`,
+                          `${item.orders} ${item.orders === 1 ? "order" : "orders"}`,
+                        )}
                       </p>
                     </div>
                     <span className="shrink-0 rounded-lg bg-cream px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-forest dark:bg-[#243241] dark:text-zinc-200">
@@ -722,7 +768,7 @@ export function DashboardView() {
               </ul>
             ) : (
               <p className="mt-4 text-[11px] text-zinc-400 dark:text-zinc-500">
-                Belum ada antrean produksi.
+                {tr(locale, "Belum ada antrean produksi.", "No production queue yet.")}
               </p>
             )}
           </section>
@@ -732,7 +778,11 @@ export function DashboardView() {
               {tr(locale, "Metode pembayaran teratas", "Top payment methods")}
             </h2>
             <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
-              Cara pembayaran paling sering tercatat pada data aktif.
+              {tr(
+                locale,
+                "Cara pembayaran paling sering tercatat pada data aktif.",
+                "Most frequently recorded payment methods in active data.",
+              )}
             </p>
 
             {paymentStats.slice(0, 3).map((stat) => (
@@ -744,12 +794,18 @@ export function DashboardView() {
                   {stat.method}
                 </p>
                 <span className="shrink-0 rounded-lg bg-cream px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-forest dark:bg-[#243241] dark:text-zinc-200">
-                  {stat.count} pesanan
+                  {tr(
+                    locale,
+                    `${stat.count} pesanan`,
+                    `${stat.count} ${stat.count === 1 ? "order" : "orders"}`,
+                  )}
                 </span>
               </div>
             ))}
             {paymentStats.length === 0 ? (
-              <p className="mt-4 text-[11px] text-zinc-400 dark:text-zinc-500">Belum ada data.</p>
+              <p className="mt-4 text-[11px] text-zinc-400 dark:text-zinc-500">
+                {tr(locale, "Belum ada data.", "No data yet.")}
+              </p>
             ) : null}
           </section>
         </div>

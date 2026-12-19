@@ -33,6 +33,7 @@ import {
 } from "@/features/orders/components/order-fields";
 import { OrdersHubTabs } from "@/features/orders/components/orders-hub-tabs";
 import { useOrders } from "@/features/orders/components/orders-provider";
+import { tr, useLocale, type Locale } from "@/shared/lib/i18n";
 
 type BatchListResponse =
   | { ok: true; batches: OrderBatch[] }
@@ -54,21 +55,38 @@ const FIELD_IDS: Record<OrderFormField, string> = {
 function validate(
   values: OrderFormValues,
   options: ProductOption[],
+  locale: Locale,
 ): OrderFormErrors {
   const errors: OrderFormErrors = {};
 
   const name = values.customerName.trim();
   if (name.length < 2) {
-    errors.customerName = "Nama pelanggan minimal 2 karakter.";
+    errors.customerName = tr(
+      locale,
+      "Nama pelanggan minimal 2 karakter.",
+      "Customer name must be at least 2 characters.",
+    );
   }
   const contact = values.contact.trim();
   if (!contact) {
-    errors.contact = "Kontak pelanggan wajib diisi.";
+    errors.contact = tr(
+      locale,
+      "Kontak pelanggan wajib diisi.",
+      "Customer contact is required.",
+    );
   } else if (contact.length < 5) {
-    errors.contact = "Kontak pelanggan minimal 5 karakter.";
+    errors.contact = tr(
+      locale,
+      "Kontak pelanggan minimal 5 karakter.",
+      "Customer contact must be at least 5 characters.",
+    );
   }
   if (values.notes.length > 500) {
-    errors.notes = "Catatan maksimal 500 karakter.";
+    errors.notes = tr(
+      locale,
+      "Catatan maksimal 500 karakter.",
+      "Notes must be at most 500 characters.",
+    );
   }
 
   values.items.forEach((item, index) => {
@@ -85,6 +103,7 @@ function focusError(key: string): void {
 }
 
 export function CreateOrderForm() {
+  const locale = useLocale();
   const { addOrder } = useOrders();
   const router = useRouter();
   const [form, setForm] = useState<OrderFormValues>(INITIAL_FORM);
@@ -187,7 +206,7 @@ export function CreateOrderForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (submitting) return;
-    const nextErrors = validate(form, options);
+    const nextErrors = validate(form, options, locale);
     setErrors(nextErrors);
     setSubmitError(null);
 
@@ -235,9 +254,17 @@ export function CreateOrderForm() {
       if (!result.ok) {
         setSubmitting(false);
         setSubmitError(
-          `Item ${index + 1} gagal disimpan ke server: ${result.message}${
-            index > 0 ? ` (${index} item sebelumnya sudah tersimpan.)` : ""
-          }`,
+          tr(
+            locale,
+            `Item ${index + 1} gagal disimpan ke server: ${result.message}${
+              index > 0 ? ` (${index} item sebelumnya sudah tersimpan.)` : ""
+            }`,
+            `Item ${index + 1} failed to save to the server: ${result.message}${
+              index > 0
+                ? ` (${index} previous item${index > 1 ? "s" : ""} already saved.)`
+                : ""
+            }`,
+          ),
         );
         return;
       }
@@ -254,20 +281,23 @@ export function CreateOrderForm() {
         className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 transition hover:text-forest dark:hover:text-white"
       >
         <ArrowLeftIcon className="h-3.5 w-3.5" />
-        Kembali ke Pesanan PO
+        {tr(locale, "Kembali ke Pesanan PO", "Back to PO Orders")}
       </Link>
 
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            Menu Input Pesanan
+            {tr(locale, "Menu Input Pesanan", "Order Input Menu")}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest dark:text-zinc-100 sm:text-[28px]">
-            Tambah Pesanan PO
+            {tr(locale, "Tambah Pesanan PO", "Add PO Order")}
           </h1>
           <p className="mt-1 max-w-xl text-sm text-zinc-500 dark:text-zinc-400">
-            Isi identitas sekali, lalu tambahkan item. Setiap kartu memakai empat
-            field yang sama dengan form publik dan menjadi satu PO terpisah.
+            {tr(
+              locale,
+              "Isi identitas sekali, lalu tambahkan item. Setiap kartu memakai empat field yang sama dengan form publik dan menjadi satu PO terpisah.",
+              "Fill in the customer details once, then add items. Each card uses the same four fields as the public form and becomes a separate PO.",
+            )}
           </p>
         </div>
       </div>
@@ -279,15 +309,18 @@ export function CreateOrderForm() {
           </span>
           <div>
             <p className="text-xs font-semibold text-forest dark:text-zinc-100">
-              Form publik untuk pelanggan
+              {tr(locale, "Form publik untuk pelanggan", "Public form for customers")}
             </p>
             <p className="mt-0.5 max-w-lg text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-              Bagikan link{" "}
+              {tr(locale, "Bagikan link", "Share the link")}{" "}
               <code className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 font-mono text-[10px] text-forest dark:text-zinc-100">
                 /form
               </code>
-              . Struktur field-nya identik dengan form ini, including kartu item
-              berulang.
+              {tr(
+                locale,
+                ". Struktur field-nya identik dengan form ini, including kartu item berulang.",
+                ". Its field structure is identical to this form, including repeating item cards.",
+              )}
             </p>
           </div>
         </div>
@@ -297,7 +330,9 @@ export function CreateOrderForm() {
             onClick={copyPublicLink}
             className="inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3 text-[11px] font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580]"
           >
-            {copied ? "Tersalin" : "Salin link"}
+            {copied
+              ? tr(locale, "Tersalin", "Copied")
+              : tr(locale, "Salin link", "Copy link")}
           </button>
           <Link
             href="/form"
@@ -305,7 +340,7 @@ export function CreateOrderForm() {
             rel="noreferrer"
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
           >
-            Buka form
+            {tr(locale, "Buka form", "Open form")}
             <ExternalLinkIcon className="h-3 w-3" />
           </Link>
         </div>
@@ -318,16 +353,16 @@ export function CreateOrderForm() {
       >
         <div className="space-y-4">
           <section className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
-            <SectionTitle step="01" title="Data pelanggan" />
+            <SectionTitle step="01" title={tr(locale, "Data pelanggan", "Customer details")} />
             <div className="grid gap-3.5 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <Label htmlFor="customer-name">Nama pelanggan</Label>
+                <Label htmlFor="customer-name">{tr(locale, "Nama pelanggan", "Customer name")}</Label>
                 <input
                   id="customer-name"
                   type="text"
                   value={form.customerName}
                   onChange={(event) => update("customerName", event.target.value)}
-                  placeholder="Contoh: Sinta Maharani"
+                  placeholder={tr(locale, "Contoh: Sinta Maharani", "Example: Sinta Maharani")}
                   autoComplete="off"
                   aria-invalid={Boolean(errors.customerName)}
                   aria-describedby={
@@ -342,13 +377,13 @@ export function CreateOrderForm() {
               </div>
 
               <div className="sm:col-span-2">
-                <Label htmlFor="contact">Nomor WhatsApp</Label>
+                <Label htmlFor="contact">{tr(locale, "Nomor WhatsApp", "WhatsApp Number")}</Label>
                 <input
                   id="contact"
                   type="text"
                   value={form.contact}
                   onChange={(event) => update("contact", event.target.value)}
-                  placeholder="0812-3456-7890 atau @username"
+                  placeholder={tr(locale, "0812-3456-7890 atau @username", "0812-3456-7890 or @username")}
                   autoComplete="off"
                   aria-invalid={Boolean(errors.contact)}
                   aria-describedby={errors.contact ? "contact-error" : undefined}
@@ -359,13 +394,17 @@ export function CreateOrderForm() {
 
               <div className="sm:col-span-2">
                 <Label htmlFor="notes" optional>
-                  Catatan (termasuk alamat pengiriman)
+                  {tr(locale, "Catatan (termasuk alamat pengiriman)", "Notes (including shipping address)")}
                 </Label>
                 <textarea
                   id="notes"
                   value={form.notes}
                   onChange={(event) => update("notes", event.target.value)}
-                  placeholder="Alamat lengkap, permintaan khusus, atau tenggat"
+                  placeholder={tr(
+                    locale,
+                    "Alamat lengkap, permintaan khusus, atau tenggat",
+                    "Full address, special requests, or deadline",
+                  )}
                   rows={2}
                   className="min-h-[40px] w-full resize-y rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
                 />
@@ -375,10 +414,13 @@ export function CreateOrderForm() {
           </section>
 
           <section className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
-            <SectionTitle step="02" title="Item pesanan" />
+            <SectionTitle step="02" title={tr(locale, "Item pesanan", "Order items")} />
             <p className="-mt-2 mb-3 text-[10px] leading-relaxed text-zinc-400 dark:text-zinc-500">
-              Empat field per item. Opsi mengikuti batch aktif bila ada, jika
-              tidak maka memakai katalog.
+              {tr(
+                locale,
+                "Empat field per item. Opsi mengikuti batch aktif bila ada, jika tidak maka memakai katalog.",
+                "Four fields per item. Options follow the active batch if available; otherwise the catalog is used.",
+              )}
             </p>
 
             <div className="space-y-3">
@@ -401,11 +443,15 @@ export function CreateOrderForm() {
               <AddItemButton
                 onClick={addItem}
                 disabled={form.items.length >= MAX_ORDER_ITEMS}
-                label="Tambah Item"
+                label={tr(locale, "Tambah Item", "Add Item")}
               />
               {form.items.length >= MAX_ORDER_ITEMS && (
                 <p className="mt-1.5 text-center text-[10px] text-zinc-400 dark:text-zinc-500">
-                  Maksimal {MAX_ORDER_ITEMS} item per pengajuan.
+                  {tr(
+                    locale,
+                    `Maksimal ${MAX_ORDER_ITEMS} item per pengajuan.`,
+                    `Maximum of ${MAX_ORDER_ITEMS} items per submission.`,
+                  )}
                 </p>
               )}
             </div>
@@ -419,7 +465,7 @@ export function CreateOrderForm() {
                 <WalletIcon className="h-4 w-4" />
               </span>
               <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
-                Ringkasan pesanan
+                {tr(locale, "Ringkasan pesanan", "Order summary")}
               </h2>
             </div>
 
@@ -434,7 +480,8 @@ export function CreateOrderForm() {
                       {item.product || `Item ${index + 1}`}
                     </p>
                     <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
-                      {item.size || "Size"} · {item.color || "Warna"} ·{" "}
+                      {item.size || "Size"} ·{" "}
+                      {item.color || tr(locale, "Warna", "Color")} ·{" "}
                       {item.quantity || 0} pcs
                     </p>
                   </div>
@@ -442,19 +489,31 @@ export function CreateOrderForm() {
                 </div>
               ))}
               <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
-                {form.items.length} PO akan dibuat setelah disimpan.
+                {tr(
+                  locale,
+                  `${form.items.length} PO akan dibuat setelah disimpan.`,
+                  `${form.items.length} PO${form.items.length === 1 ? "" : "s"} will be created after saving.`,
+                )}
               </p>
             </div>
 
             <p className="mt-3 rounded-lg bg-[#F4F0E8/70] dark:bg-[#1d2833]/70 px-2.5 py-2 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-              Status awal setiap pesanan adalah{" "}
-              <strong className="text-zinc-700 dark:text-zinc-300">DP</strong> dengan nominal Rp 0.
-              Pemilik bisa mencatat DP lewat tabel Pesanan PO setelah disimpan.
+              {tr(locale, "Status awal setiap pesanan adalah", "The initial status of each order is")}{" "}
+              <strong className="text-zinc-700 dark:text-zinc-300">DP</strong>{" "}
+              {tr(
+                locale,
+                "dengan nominal Rp 0. Pemilik bisa mencatat DP lewat tabel Pesanan PO setelah disimpan.",
+                "with a nominal amount of Rp 0. The owner can record the DP via the PO Orders table after saving.",
+              )}
             </p>
 
             {Object.keys(errors).length > 0 && (
               <p className="mt-3 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 px-2.5 py-2 text-[10px] font-medium text-red-700 dark:text-red-300">
-                Periksa kembali kolom bertanda merah sebelum menyimpan.
+                {tr(
+                  locale,
+                  "Periksa kembali kolom bertanda merah sebelum menyimpan.",
+                  "Please review the fields marked in red before saving.",
+                )}
               </p>
             )}
 
@@ -473,11 +532,15 @@ export function CreateOrderForm() {
               className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-forest dark:bg-[#3d566b] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 dark:hover:bg-[#4a6580] focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? (
-                "Menyimpan..."
+                tr(locale, "Menyimpan...", "Saving...")
               ) : (
                 <>
                   <CheckIcon className="h-4 w-4" />
-                  Simpan {form.items.length} Pesanan
+                  {tr(
+                    locale,
+                    `Simpan ${form.items.length} Pesanan`,
+                    `Save ${form.items.length} Order${form.items.length === 1 ? "" : "s"}`,
+                  )}
                 </>
               )}
             </button>
@@ -485,7 +548,7 @@ export function CreateOrderForm() {
               href="/pesanan"
               className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-600 dark:text-zinc-400 transition hover:bg-zinc-50 dark:hover:bg-[#1d2833]"
             >
-              Batal
+              {tr(locale, "Batal", "Cancel")}
             </Link>
           </div>
         </aside>

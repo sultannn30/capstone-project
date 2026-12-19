@@ -8,8 +8,9 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { BATCH_STATUS_LABELS, slugify } from "@/features/batches/lib/batch";
+import { slugify } from "@/features/batches/lib/batch";
 import { formatShortDate } from "@/shared/lib/format";
+import { tr, useLocale, type Locale } from "@/shared/lib/i18n";
 import { normalizeVariantOptions } from "@/features/orders/lib/order-items";
 import {
   BATCH_FIELD_TYPES,
@@ -28,6 +29,7 @@ import {
   TrashIcon,
 } from "@/shared/components/icons";
 import { useOrders } from "@/features/orders/components/orders-provider";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 
 type BatchListResponse =
   | { ok: true; batches: OrderBatch[] }
@@ -42,6 +44,7 @@ type Flash = { type: "success" | "error"; message: string };
 type ProductRow = {
   id: string;
   name: string;
+  price: number;
   description: string;
   sizes: string;
   colors: string;
@@ -68,13 +71,31 @@ type BatchFormState = {
   fields: FieldRow[];
 };
 
-const FIELD_TYPE_LABELS: Record<BatchFieldType, string> = {
-  text: "Teks singkat",
-  textarea: "Teks panjang",
-  number: "Angka",
-  select: "Pilihan (dropdown)",
-  date: "Tanggal",
-};
+function fieldTypeLabel(type: BatchFieldType, locale: Locale): string {
+  switch (type) {
+    case "text":
+      return tr(locale, "Teks singkat", "Short text");
+    case "textarea":
+      return tr(locale, "Teks panjang", "Long text");
+    case "number":
+      return tr(locale, "Angka", "Number");
+    case "select":
+      return tr(locale, "Pilihan (dropdown)", "Choice (dropdown)");
+    case "date":
+      return tr(locale, "Tanggal", "Date");
+  }
+}
+
+function batchStatusLabel(status: BatchStatus, locale: Locale): string {
+  switch (status) {
+    case "draft":
+      return tr(locale, "Draf", "Draft");
+    case "open":
+      return tr(locale, "Dibuka", "Open");
+    case "closed":
+      return tr(locale, "Ditutup", "Closed");
+  }
+}
 
 const STATUS_STYLES: Record<BatchStatus, string> = {
   draft: "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 ring-zinc-200",
@@ -99,6 +120,7 @@ function newProductRow(): ProductRow {
   return {
     id: makeId("product"),
     name: "",
+    price: 0,
     description: "",
     sizes: "",
     colors: "",
@@ -142,6 +164,7 @@ function formFromBatch(batch: OrderBatch): BatchFormState {
     products: batch.products.map((product) => ({
       id: product.id,
       name: product.name,
+      price: product.price,
       description: product.description ?? "",
       sizes: (product.sizes ?? []).join("\n"),
       colors: (product.colors ?? []).join("\n"),
@@ -179,6 +202,7 @@ function FieldLabel({ children }: { children: ReactNode }) {
 }
 
 export function BatchManager() {
+  const locale = useLocale();
   const { orders } = useOrders();
   const [batches, setBatches] = useState<OrderBatch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -191,6 +215,11 @@ export function BatchManager() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [flash, setFlash] = useState<Flash | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [confirmRequest, setConfirmRequest] = useState<{
+    title: string;
+    message: string;
+    action: () => void;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -205,7 +234,13 @@ export function BatchManager() {
 
         if (!response.ok || !data || !data.ok) {
           setLoadError(
-            data && !data.ok ? data.message : "Daftar batch gagal dimuat.",
+            data && !data.ok
+              ? data.message
+              : tr(
+                  locale,
+                  "Daftar batch gagal dimuat.",
+                  "Failed to load batch list.",
+                ),
           );
           return;
         }
@@ -215,7 +250,13 @@ export function BatchManager() {
       })
       .catch(() => {
         if (active) {
-          setLoadError("Tidak dapat menghubungi server. Coba muat ulang.");
+          setLoadError(
+            tr(
+              locale,
+              "Tidak dapat menghubungi server. Coba muat ulang.",
+              "Unable to reach the server. Try reloading.",
+            ),
+          );
         }
       })
       .finally(() => {
@@ -225,7 +266,7 @@ export function BatchManager() {
     return () => {
       active = false;
     };
-  }, [reloadToken]);
+  }, [reloadToken, locale]);
 
   useEffect(() => {
     if (!editor) return;
@@ -311,15 +352,28 @@ export function BatchManager() {
   }
 
   function removeProductRow(id: string): void {
-    setEditor((previous) =>
-      previous
-        ? {
-            ...previous,
-            products: previous.products.filter((row) => row.id !== id),
-          }
-        : previous,
-    );
-    setEditorErrors({});
+    const index = editor ? editor.products.findIndex((row) => row.id === id) : -1;
+    if (index === -1) return;
+    const label = tr(locale, `Produk ${index + 1}`, `Product ${index + 1}`);
+    setConfirmRequest({
+      title: tr(locale, `Hapus ${label}?`, `Delete ${label}?`),
+      message: tr(
+        locale,
+        "Produk ini akan dihapus dari konfigurasi batch.",
+        "This will remove the product from the batch configuration.",
+      ),
+      action: () => {
+        setEditor((previous) =>
+          previous
+            ? {
+                ...previous,
+                products: previous.products.filter((row) => row.id !== id),
+              }
+            : previous,
+        );
+        setEditorErrors({});
+      },
+    });
   }
 
   function updateFieldRow(id: string, patch: Partial<FieldRow>): void {
@@ -345,12 +399,25 @@ export function BatchManager() {
   }
 
   function removeFieldRow(id: string): void {
-    setEditor((previous) =>
-      previous
-        ? { ...previous, fields: previous.fields.filter((row) => row.id !== id) }
-        : previous,
-    );
-    setEditorErrors({});
+    const index = editor ? editor.fields.findIndex((row) => row.id === id) : -1;
+    if (index === -1) return;
+    const label = tr(locale, `Pertanyaan ${index + 1}`, `Question ${index + 1}`);
+    setConfirmRequest({
+      title: tr(locale, `Hapus ${label}?`, `Delete ${label}?`),
+      message: tr(
+        locale,
+        "Pertanyaan ini akan dihapus dari batch.",
+        "This will remove the question from the batch.",
+      ),
+      action: () => {
+        setEditor((previous) =>
+          previous
+            ? { ...previous, fields: previous.fields.filter((row) => row.id !== id) }
+            : previous,
+        );
+        setEditorErrors({});
+      },
+    });
   }
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
@@ -361,6 +428,20 @@ export function BatchManager() {
     setEditorMessage(null);
     setEditorErrors({});
 
+    for (let i = 0; i < editor.products.length; i++) {
+      if (!Number.isFinite(editor.products[i].price) || editor.products[i].price <= 0) {
+        setEditorErrors((previous) => ({
+          ...previous,
+          [`product.${i}.price`]: tr(
+            locale,
+            "Harga per item harus lebih besar dari 0.",
+            "Unit price must be greater than 0.",
+          ),
+        }));
+        return;
+      }
+    }
+
     const payload = {
       title: editor.title,
       slug: editor.slug || slugify(editor.title),
@@ -370,7 +451,7 @@ export function BatchManager() {
       products: editor.products.map((row) => ({
         id: row.id,
         name: row.name,
-        price: 0,
+        price: row.price,
         description: row.description,
         sizes: parseVariantText(row.sizes),
         colors: parseVariantText(row.colors),
@@ -407,7 +488,9 @@ export function BatchManager() {
 
       if (!response.ok || !data || !data.ok) {
         setEditorMessage(
-          data && !data.ok ? data.message : "Batch gagal disimpan.",
+          data && !data.ok
+            ? data.message
+            : tr(locale, "Batch gagal disimpan.", "Failed to save batch."),
         );
         if (data && !data.ok && data.errors) setEditorErrors(data.errors);
         return;
@@ -424,11 +507,17 @@ export function BatchManager() {
       setFlash({
         type: "success",
         message: editor.id
-          ? "Batch berhasil diperbarui."
-          : "Batch baru berhasil dibuat.",
+          ? tr(locale, "Batch berhasil diperbarui.", "Batch updated successfully.")
+          : tr(locale, "Batch baru berhasil dibuat.", "New batch created successfully."),
       });
     } catch {
-      setEditorMessage("Tidak dapat menghubungi server. Coba lagi.");
+      setEditorMessage(
+        tr(
+          locale,
+          "Tidak dapat menghubungi server. Coba lagi.",
+          "Unable to reach the server. Please try again.",
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -454,7 +543,9 @@ export function BatchManager() {
         setFlash({
           type: "error",
           message:
-            data && !data.ok ? data.message : "Status batch gagal diubah.",
+            data && !data.ok
+              ? data.message
+              : tr(locale, "Status batch gagal diubah.", "Failed to change batch status."),
         });
         return;
       }
@@ -465,21 +556,41 @@ export function BatchManager() {
       );
       setFlash({
         type: "success",
-        message: `Batch "${saved.title}" kini ${BATCH_STATUS_LABELS[saved.status].toLowerCase()}.`,
+        message: tr(
+          locale,
+          `Batch "${saved.title}" kini ${batchStatusLabel(saved.status, locale).toLowerCase()}.`,
+          `Batch "${saved.title}" is now ${batchStatusLabel(saved.status, locale).toLowerCase()}.`,
+        ),
       });
     } catch {
-      setFlash({ type: "error", message: "Tidak dapat menghubungi server." });
+      setFlash({
+        type: "error",
+        message: tr(locale, "Tidak dapat menghubungi server.", "Unable to reach the server."),
+      });
     } finally {
       setBusyId(null);
     }
   }
 
   async function removeBatch(batch: OrderBatch): Promise<void> {
-    const confirmed = window.confirm(
-      `Hapus batch "${batch.title}"? Tautan form /form?batch=${batch.slug} tidak akan bisa dibuka lagi.`,
-    );
-    if (!confirmed) return;
+    setConfirmRequest({
+      title: tr(
+        locale,
+        `Hapus batch "${batch.title}"?`,
+        `Delete batch "${batch.title}"?`,
+      ),
+      message: tr(
+        locale,
+        `Tautan form /form?batch=${batch.slug} tidak akan bisa dibuka lagi.`,
+        `The /form?batch=${batch.slug} link will no longer be accessible.`,
+      ),
+      action: () => {
+        void removeBatchNow(batch);
+      },
+    });
+  }
 
+  async function removeBatchNow(batch: OrderBatch): Promise<void> {
     setBusyId(batch.id);
 
     try {
@@ -495,7 +606,9 @@ export function BatchManager() {
         setFlash({
           type: "error",
           message:
-            data && !data.ok ? data.message : "Batch gagal dihapus.",
+            data && !data.ok
+              ? data.message
+              : tr(locale, "Batch gagal dihapus.", "Failed to delete batch."),
         });
         return;
       }
@@ -503,9 +616,15 @@ export function BatchManager() {
       setBatches((previous) =>
         previous.filter((item) => item.id !== batch.id),
       );
-      setFlash({ type: "success", message: "Batch dihapus." });
+      setFlash({
+        type: "success",
+        message: tr(locale, "Batch dihapus.", "Batch deleted."),
+      });
     } catch {
-      setFlash({ type: "error", message: "Tidak dapat menghubungi server." });
+      setFlash({
+        type: "error",
+        message: tr(locale, "Tidak dapat menghubungi server.", "Unable to reach the server."),
+      });
     } finally {
       setBusyId(null);
     }
@@ -521,7 +640,11 @@ export function BatchManager() {
     } catch {
       setFlash({
         type: "error",
-        message: `Gagal menyalin otomatis. Link: ${link}`,
+        message: tr(
+          locale,
+          `Gagal menyalin otomatis. Link: ${link}`,
+          `Failed to copy automatically. Link: ${link}`,
+        ),
       });
     }
   }
@@ -532,18 +655,32 @@ export function BatchManager() {
 
   return (
     <div>
+      <ConfirmDialog
+        open={Boolean(confirmRequest)}
+        title={confirmRequest?.title ?? ""}
+        message={confirmRequest?.message ?? ""}
+        confirmLabel={confirmRequest ? tr(locale, "Hapus", "Delete") : undefined}
+        destructive
+        onConfirm={() => {
+          if (confirmRequest) confirmRequest.action();
+          setConfirmRequest(null);
+        }}
+        onCancel={() => setConfirmRequest(null)}
+      />
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            KriyaTrack • Periode Open PO
+            {tr(locale, "KriyaTrack • Periode Open PO", "KriyaTrack • Open PO Period")}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest dark:text-zinc-100 sm:text-[28px]">
-            Form &amp; Batch
+            {tr(locale, "Form & Batch", "Forms & Batches")}
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-zinc-500 dark:text-zinc-400">
-            Atur periode pembukaan dan penutupan tiap batch, produk,
-            pertanyaan custom, serta tautan form publik yang dibagikan ke
-            pelanggan.
+            {tr(
+              locale,
+              "Atur periode pembukaan dan penutupan tiap batch, produk, pertanyaan custom, serta tautan form publik yang dibagikan ke pelanggan.",
+              "Set the opening and closing period for each batch, products, custom questions, and the public form link shared with customers.",
+            )}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
@@ -553,7 +690,7 @@ export function BatchManager() {
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-forest-700 dark:hover:bg-[#4a6580]"
           >
             <PlusIcon className="h-3.5 w-3.5" />
-            Batch baru
+            {tr(locale, "Batch baru", "New batch")}
           </button>
         </div>
       </div>
@@ -562,15 +699,23 @@ export function BatchManager() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-cream dark:bg-[#243241] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-forest dark:text-zinc-100">
-              Form publik umum
+              {tr(locale, "Form publik umum", "General public form")}
             </span>
             <span className="font-mono text-[10px] text-zinc-400 dark:text-zinc-500">/form</span>
           </div>
           <p className="mt-1 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-            Form Katalog Utama &amp; Daftar Batch Terbuka
+            {tr(
+              locale,
+              "Form Katalog Utama & Daftar Batch Terbuka",
+              "Main Catalog Form & Open Batch List",
+            )}
           </p>
           <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-            Satu tautan publik untuk pelanggan memilih katalog umum atau batch yang sedang dibuka.
+            {tr(
+              locale,
+              "Satu tautan publik untuk pelanggan memilih katalog umum atau batch yang sedang dibuka.",
+              "One public link for customers to choose the general catalog or a currently open batch.",
+            )}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -579,7 +724,9 @@ export function BatchManager() {
             onClick={() => void copyUrl("public-form", "/form")}
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
           >
-            {copiedId === "public-form" ? "Tersalin!" : "Salin link"}
+            {copiedId === "public-form"
+              ? tr(locale, "Tersalin!", "Copied!")
+              : tr(locale, "Salin link", "Copy link")}
           </button>
           <Link
             href="/form"
@@ -588,7 +735,7 @@ export function BatchManager() {
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
           >
             <ExternalLinkIcon className="h-3.5 w-3.5" />
-            Buka form
+            {tr(locale, "Buka form", "Open form")}
           </Link>
         </div>
       </section>
@@ -611,7 +758,7 @@ export function BatchManager() {
           <button
             type="button"
             onClick={() => setFlash(null)}
-            aria-label="Tutup notifikasi"
+            aria-label={tr(locale, "Tutup notifikasi", "Close notification")}
             className="flex h-5 w-5 items-center justify-center rounded text-current/70 transition hover:bg-black/5"
           >
             <CloseIcon className="h-3 w-3" />
@@ -640,7 +787,7 @@ export function BatchManager() {
             }}
             className="mt-3 inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-[11px] font-semibold text-white"
           >
-            Coba lagi
+            {tr(locale, "Coba lagi", "Try again")}
           </button>
         </div>
       ) : batches.length === 0 ? (
@@ -649,11 +796,14 @@ export function BatchManager() {
             <SparklesIcon className="h-6 w-6" />
           </span>
           <h2 className="mt-3 text-sm font-semibold text-forest dark:text-zinc-100">
-            Belum ada batch custom
+            {tr(locale, "Belum ada batch custom", "No custom batches yet")}
           </h2>
           <p className="mx-auto mt-1 max-w-md text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-            Buat batch pertama untuk menentukan produk, pertanyaan, dan tenggat
-            form pelanggan.
+            {tr(
+              locale,
+              "Buat batch pertama untuk menentukan produk, pertanyaan, dan tenggat form pelanggan.",
+              "Create your first batch to set products, questions, and the customer form deadline.",
+            )}
           </p>
           <button
             type="button"
@@ -661,7 +811,7 @@ export function BatchManager() {
             className="mt-4 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-[11px] font-semibold text-white"
           >
             <PlusIcon className="h-3.5 w-3.5" />
-            Buat batch pertama
+            {tr(locale, "Buat batch pertama", "Create first batch")}
           </button>
         </div>
       ) : (
@@ -681,7 +831,7 @@ export function BatchManager() {
                       <span
                         className={`inline-flex rounded-full px-2 py-0.5 text-[9px] font-semibold ring-1 ring-inset ${STATUS_STYLES[batch.status]}`}
                       >
-                        {BATCH_STATUS_LABELS[batch.status]}
+                        {batchStatusLabel(batch.status, locale)}
                       </span>
                       <span className="truncate font-mono text-[9px] text-zinc-400 dark:text-zinc-500">
                         /form?batch={batch.slug}
@@ -691,7 +841,8 @@ export function BatchManager() {
                       {batch.title}
                     </h2>
                     <p className="mt-1 line-clamp-2 min-h-[28px] text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                      {batch.description || "Tanpa deskripsi batch."}
+                      {batch.description ||
+                        tr(locale, "Tanpa deskripsi batch.", "No batch description.")}
                     </p>
                   </div>
                   <SparklesIcon className="h-5 w-5 shrink-0 text-terracotta/50" />
@@ -699,29 +850,39 @@ export function BatchManager() {
 
                 <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#F4F0E8/70] dark:bg-[#1d2833]/70 px-3 py-2 text-center">
                   <div>
-                    <dt className="text-[9px] text-zinc-400 dark:text-zinc-500">Produk</dt>
+                    <dt className="text-[9px] text-zinc-400 dark:text-zinc-500">
+                      {tr(locale, "Produk", "Products")}
+                    </dt>
                     <dd className="text-xs font-bold text-forest dark:text-zinc-100">
                       {batch.products.length}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[9px] text-zinc-400 dark:text-zinc-500">Pertanyaan</dt>
+                    <dt className="text-[9px] text-zinc-400 dark:text-zinc-500">
+                      {tr(locale, "Pertanyaan", "Questions")}
+                    </dt>
                     <dd className="text-xs font-bold text-forest dark:text-zinc-100">
                       {batch.fields.length}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[9px] text-zinc-400 dark:text-zinc-500">Pesanan masuk</dt>
+                    <dt className="text-[9px] text-zinc-400 dark:text-zinc-500">
+                      {tr(locale, "Pesanan masuk", "Incoming orders")}
+                    </dt>
                     <dd className="text-xs font-bold text-forest dark:text-zinc-100">{count}</dd>
                   </div>
                 </dl>
 
                 <p className="mt-2 text-[10px] text-zinc-400 dark:text-zinc-500">
                   {batch.deadline
-                    ? `Tutup ${formatShortDate(batch.deadline)}`
-                    : "Tanpa tenggat"}
+                    ? tr(
+                        locale,
+                        `Tutup ${formatShortDate(batch.deadline, locale)}`,
+                        `Closes ${formatShortDate(batch.deadline, locale)}`,
+                      )
+                    : tr(locale, "Tanpa tenggat", "No deadline")}
                   {" • "}
-                  diperbarui {formatShortDate(batch.updatedAt)}
+                  {tr(locale, "diperbarui", "updated")} {formatShortDate(batch.updatedAt, locale)}
                 </p>
 
                 <div className="mt-3 flex flex-wrap gap-1.5">
@@ -735,7 +896,9 @@ export function BatchManager() {
                     ) : (
                       <ExternalLinkIcon className="h-3 w-3" />
                     )}
-                    {copiedId === batch.id ? "Tersalin" : "Salin link"}
+                    {copiedId === batch.id
+                      ? tr(locale, "Tersalin", "Copied")
+                      : tr(locale, "Salin link", "Copy link")}
                   </button>
                   <Link
                     href={`/form?batch=${batch.slug}`}
@@ -743,14 +906,14 @@ export function BatchManager() {
                     rel="noreferrer"
                     className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2 text-[10px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
                   >
-                    Buka form
+                    {tr(locale, "Buka form", "Open form")}
                   </Link>
                   <button
                     type="button"
                     onClick={() => openEdit(batch)}
                     className="inline-flex h-7 items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2 text-[10px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
                   >
-                    Edit
+                    {tr(locale, "Edit", "Edit")}
                   </button>
                   <button
                     type="button"
@@ -767,13 +930,19 @@ export function BatchManager() {
                         : "border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100"
                     }`}
                   >
-                    {batch.status === "open" ? "Tutup" : "Buka"}
+                    {batch.status === "open"
+                      ? tr(locale, "Tutup", "Close")
+                      : tr(locale, "Buka", "Open")}
                   </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void removeBatch(batch)}
-                    aria-label={`Hapus batch ${batch.title}`}
+                    aria-label={tr(
+                      locale,
+                      `Hapus batch ${batch.title}`,
+                      `Delete batch ${batch.title}`,
+                    )}
                     className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 dark:text-zinc-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                   >
                     <TrashIcon className="h-3.5 w-3.5" />
@@ -796,19 +965,21 @@ export function BatchManager() {
             <div className="flex items-center justify-between gap-2 border-b border-zinc-100 dark:border-zinc-800 px-4 py-3 sm:px-5">
               <div>
                 <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-zinc-400 dark:text-zinc-500">
-                  Form builder
+                  {tr(locale, "Form builder", "Form builder")}
                 </p>
                 <h2
                   id="batch-editor-title"
                   className="text-sm font-semibold text-forest dark:text-zinc-100"
                 >
-                  {editor.id ? "Edit batch" : "Batch baru"}
+                  {editor.id
+                    ? tr(locale, "Edit batch", "Edit batch")
+                    : tr(locale, "Batch baru", "New batch")}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={closeEditor}
-                aria-label="Tutup editor batch"
+                aria-label={tr(locale, "Tutup editor batch", "Close batch editor")}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 dark:text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-[#1d2833] hover:text-zinc-700"
               >
                 <CloseIcon className="h-4 w-4" />
@@ -818,30 +989,34 @@ export function BatchManager() {
             <form onSubmit={handleSave} className="space-y-5 px-4 py-4 sm:px-5">
               <section>
                 <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
-                  Informasi batch
+                  {tr(locale, "Informasi batch", "Batch information")}
                 </h3>
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
                   <label className="block sm:col-span-2">
-                    <FieldLabel>Judul batch *</FieldLabel>
+                    <FieldLabel>{tr(locale, "Judul batch *", "Batch title *")}</FieldLabel>
                     <input
                       type="text"
                       value={editor.title}
                       onChange={(event) => updateTitle(event.target.value)}
-                      placeholder="Contoh: Open PO Februari 2027"
+                      placeholder={tr(
+                        locale,
+                        "Contoh: Open PO Februari 2027",
+                        "Example: Open PO February 2027",
+                      )}
                       className={fieldClass(editorErrors.title)}
                     />
                     <ErrorText message={editorErrors.title} />
                   </label>
 
                   <label className="block">
-                    <FieldLabel>Slug tautan *</FieldLabel>
+                    <FieldLabel>{tr(locale, "Slug tautan *", "Link slug *")}</FieldLabel>
                     <div className="flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] pl-2 text-[10px] text-zinc-400 dark:text-zinc-500 focus-within:border-forest/40">
                       <span className="shrink-0">/form?batch=</span>
                       <input
                         type="text"
                         value={editor.slug}
                         onChange={(event) => updateSlug(event.target.value)}
-                        placeholder="open-po-februari"
+                        placeholder={tr(locale, "open-po-februari", "open-po-february")}
                         className="h-9 w-full rounded-r-lg bg-transparent px-1 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none"
                       />
                     </div>
@@ -849,7 +1024,9 @@ export function BatchManager() {
                   </label>
 
                   <label className="block">
-                    <FieldLabel>Tutup batch (opsional)</FieldLabel>
+                    <FieldLabel>
+                      {tr(locale, "Tutup batch (opsional)", "Close batch (optional)")}
+                    </FieldLabel>
                     <input
                       type="date"
                       value={editor.deadline}
@@ -866,7 +1043,9 @@ export function BatchManager() {
                   </label>
 
                   <label className="block sm:col-span-2">
-                    <FieldLabel>Deskripsi singkat</FieldLabel>
+                    <FieldLabel>
+                      {tr(locale, "Deskripsi singkat", "Short description")}
+                    </FieldLabel>
                     <textarea
                       value={editor.description}
                       onChange={(event) =>
@@ -877,14 +1056,18 @@ export function BatchManager() {
                         )
                       }
                       rows={2}
-                      placeholder="Info tema batch, bahan, atau catatan penting untuk pelanggan."
+                      placeholder={tr(
+                        locale,
+                        "Info tema batch, bahan, atau catatan penting untuk pelanggan.",
+                        "Info on batch theme, materials, or important notes for customers.",
+                      )}
                       className="min-h-[56px] w-full resize-y rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
                     />
                     <ErrorText message={editorErrors.description} />
                   </label>
 
                   <label className="block">
-                    <FieldLabel>Status</FieldLabel>
+                    <FieldLabel>{tr(locale, "Status", "Status")}</FieldLabel>
                     <select
                       value={editor.status}
                       onChange={(event) =>
@@ -901,7 +1084,7 @@ export function BatchManager() {
                     >
                       {BATCH_STATUSES.map((status) => (
                         <option key={status} value={status}>
-                          {BATCH_STATUS_LABELS[status]}
+                          {batchStatusLabel(status, locale)}
                         </option>
                       ))}
                     </select>
@@ -914,10 +1097,14 @@ export function BatchManager() {
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
-                      Produk batch
+                      {tr(locale, "Produk batch", "Batch products")}
                     </h3>
                     <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
-                      Nama produk, size, dan warna di sini dipakai sebagai opsi form.
+                      {tr(
+                        locale,
+                        "Nama produk, size, dan warna di sini dipakai sebagai opsi form.",
+                        "Product names, sizes, and colors here are used as form options.",
+                      )}
                     </p>
                   </div>
                   <button
@@ -926,7 +1113,7 @@ export function BatchManager() {
                     className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2 text-[10px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
                   >
                     <PlusIcon className="h-3 w-3" />
-                    Produk
+                    {tr(locale, "Produk", "Product")}
                   </button>
                 </div>
                 <ErrorText message={editorErrors.products} />
@@ -939,12 +1126,16 @@ export function BatchManager() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
-                          Produk {index + 1}
+                          {tr(locale, `Produk ${index + 1}`, `Product ${index + 1}`)}
                         </p>
                         <button
                           type="button"
                           onClick={() => removeProductRow(row.id)}
-                          aria-label={`Hapus produk ${index + 1}`}
+                          aria-label={tr(
+                            locale,
+                            `Hapus produk ${index + 1}`,
+                            `Delete product ${index + 1}`,
+                          )}
                           className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 dark:text-zinc-500 transition hover:bg-white hover:text-red-600"
                         >
                           <TrashIcon className="h-3.5 w-3.5" />
@@ -953,7 +1144,9 @@ export function BatchManager() {
 
                       <div className="mt-1.5 grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px]">
                         <label className="block">
-                          <FieldLabel>Nama produk *</FieldLabel>
+                          <FieldLabel>
+                            {tr(locale, "Nama produk *", "Product name *")}
+                          </FieldLabel>
                           <input
                             type="text"
                             value={row.name}
@@ -975,7 +1168,9 @@ export function BatchManager() {
                       </div>
 
                       <label className="mt-2 block">
-                        <FieldLabel>Keterangan (opsional)</FieldLabel>
+                        <FieldLabel>
+                          {tr(locale, "Keterangan (opsional)", "Description (optional)")}
+                        </FieldLabel>
                         <input
                           type="text"
                           value={row.description}
@@ -984,7 +1179,11 @@ export function BatchManager() {
                               description: event.target.value,
                             })
                           }
-                          placeholder="Bahan, ukuran, atau detail singkat"
+                          placeholder={tr(
+                            locale,
+                            "Bahan, ukuran, atau detail singkat",
+                            "Material, size, or a short detail",
+                          )}
                           className={fieldClass(
                             editorErrors[`product.${index}.description`],
                           )}
@@ -997,7 +1196,11 @@ export function BatchManager() {
                       <div className="mt-2 grid gap-2 sm:grid-cols-2">
                         <label className="block">
                           <FieldLabel>
-                            Opsi Size (baris atau koma)
+                            {tr(
+                              locale,
+                              "Opsi Size (baris atau koma)",
+                              "Size Options (line or comma)",
+                            )}
                           </FieldLabel>
                           <textarea
                             rows={2}
@@ -1007,7 +1210,11 @@ export function BatchManager() {
                                 sizes: event.target.value,
                               })
                             }
-                            placeholder="S, M, L, XL — atau All Size"
+                            placeholder={tr(
+                              locale,
+                              "S, M, L, XL — atau All Size",
+                              "S, M, L, XL — or All Size",
+                            )}
                             className="min-h-[54px] w-full resize-y rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition focus:outline-none focus:ring-2 focus:ring-forest/10"
                           />
                           <ErrorText
@@ -1016,7 +1223,11 @@ export function BatchManager() {
                         </label>
                         <label className="block">
                           <FieldLabel>
-                            Opsi Varian Warna (baris atau koma)
+                            {tr(
+                              locale,
+                              "Opsi Varian Warna (baris atau koma)",
+                              "Color Variant Options (line or comma)",
+                            )}
                           </FieldLabel>
                           <textarea
                             rows={2}
@@ -1043,11 +1254,14 @@ export function BatchManager() {
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
-                      Pertanyaan custom
+                      {tr(locale, "Pertanyaan custom", "Custom questions")}
                     </h3>
                     <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
-                      Tambahkan pertanyaan khusus di luar empat field item,
-                      mis. nama bordir atau tenggat.
+                      {tr(
+                        locale,
+                        "Tambahkan pertanyaan khusus di luar empat field item, mis. nama bordir atau tenggat.",
+                        "Add special questions beyond the four item fields, e.g. embroidery name or deadline.",
+                      )}
                     </p>
                   </div>
                   <button
@@ -1056,15 +1270,18 @@ export function BatchManager() {
                     className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2 text-[10px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
                   >
                     <PlusIcon className="h-3 w-3" />
-                    Pertanyaan
+                    {tr(locale, "Pertanyaan", "Question")}
                   </button>
                 </div>
                 <ErrorText message={editorErrors.fields} />
 
                 {editor.fields.length === 0 ? (
                   <p className="mt-2 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 px-3 py-3 text-[10px] text-zinc-400 dark:text-zinc-500">
-                    Belum ada pertanyaan custom. Form tetap bisa dipakai dengan
-                    kolom standar.
+                    {tr(
+                      locale,
+                      "Belum ada pertanyaan custom. Form tetap bisa dipakai dengan kolom standar.",
+                      "No custom questions yet. The form can still be used with the standard fields.",
+                    )}
                   </p>
                 ) : (
                   <div className="mt-2 space-y-2">
@@ -1075,12 +1292,16 @@ export function BatchManager() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
-                            Pertanyaan {index + 1}
+                            {tr(locale, `Pertanyaan ${index + 1}`, `Question ${index + 1}`)}
                           </p>
                           <button
                             type="button"
                             onClick={() => removeFieldRow(row.id)}
-                            aria-label={`Hapus pertanyaan ${index + 1}`}
+                            aria-label={tr(
+                              locale,
+                              `Hapus pertanyaan ${index + 1}`,
+                              `Delete question ${index + 1}`,
+                            )}
                             className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 dark:text-zinc-500 transition hover:bg-white hover:text-red-600"
                           >
                             <TrashIcon className="h-3.5 w-3.5" />
@@ -1089,7 +1310,9 @@ export function BatchManager() {
 
                         <div className="mt-1.5 grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px]">
                           <label className="block">
-                            <FieldLabel>Label pertanyaan *</FieldLabel>
+                            <FieldLabel>
+                              {tr(locale, "Label pertanyaan *", "Question label *")}
+                            </FieldLabel>
                             <input
                               type="text"
                               value={row.label}
@@ -1098,7 +1321,7 @@ export function BatchManager() {
                                   label: event.target.value,
                                 })
                               }
-                              placeholder="Ukuran"
+                              placeholder={tr(locale, "Ukuran", "Size")}
                               className={fieldClass(
                                 editorErrors[`field.${index}.label`],
                               )}
@@ -1108,7 +1331,7 @@ export function BatchManager() {
                             />
                           </label>
                           <label className="block">
-                            <FieldLabel>Tipe</FieldLabel>
+                            <FieldLabel>{tr(locale, "Tipe", "Type")}</FieldLabel>
                             <select
                               value={row.type}
                               onChange={(event) =>
@@ -1122,7 +1345,7 @@ export function BatchManager() {
                             >
                               {BATCH_FIELD_TYPES.map((type) => (
                                 <option key={type} value={type}>
-                                  {FIELD_TYPE_LABELS[type]}
+                                  {fieldTypeLabel(type, locale)}
                                 </option>
                               ))}
                             </select>
@@ -1134,7 +1357,9 @@ export function BatchManager() {
 
                         <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                           <label className="block">
-                            <FieldLabel>Placeholder (opsional)</FieldLabel>
+                            <FieldLabel>
+                              {tr(locale, "Placeholder (opsional)", "Placeholder (optional)")}
+                            </FieldLabel>
                             <input
                               type="text"
                               value={row.placeholder}
@@ -1143,7 +1368,11 @@ export function BatchManager() {
                                   placeholder: event.target.value,
                                 })
                               }
-                              placeholder="Contoh: S / M / L"
+                              placeholder={tr(
+                                locale,
+                                "Contoh: S / M / L",
+                                "Example: S / M / L",
+                              )}
                               className={fieldClass(
                                 editorErrors[`field.${index}.placeholder`],
                               )}
@@ -1166,13 +1395,19 @@ export function BatchManager() {
                               }
                               className="h-3.5 w-3.5 rounded border-zinc-300 dark:border-zinc-700 accent-forest"
                             />
-                            Wajib diisi
+                            {tr(locale, "Wajib diisi", "Required")}
                           </label>
                         </div>
 
                         {row.type === "select" && (
                           <label className="mt-2 block">
-                            <FieldLabel>Opsi (satu per baris) *</FieldLabel>
+                            <FieldLabel>
+                              {tr(
+                                locale,
+                                "Opsi (satu per baris) *",
+                                "Options (one per line) *",
+                              )}
+                            </FieldLabel>
                             <textarea
                               value={row.options}
                               onChange={(event) =>
@@ -1206,7 +1441,11 @@ export function BatchManager() {
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 dark:border-zinc-800 pt-3">
                 <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
-                  Perubahan langsung berlaku pada tautan form batch ini.
+                  {tr(
+                    locale,
+                    "Perubahan langsung berlaku pada tautan form batch ini.",
+                    "Changes take effect immediately on this batch's form link.",
+                  )}
                 </p>
                 <div className="flex gap-2">
                   <button
@@ -1215,7 +1454,7 @@ export function BatchManager() {
                     disabled={saving}
                     className="inline-flex h-9 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:bg-zinc-50 dark:hover:bg-[#1d2833] disabled:opacity-50"
                   >
-                    Batal
+                    {tr(locale, "Batal", "Cancel")}
                   </button>
                   <button
                     type="submit"
@@ -1223,11 +1462,13 @@ export function BatchManager() {
                     className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-[11px] font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580] disabled:opacity-60"
                   >
                     {saving ? (
-                      "Menyimpan…"
+                      tr(locale, "Menyimpan…", "Saving…")
                     ) : (
                       <>
                         <CheckIcon className="h-3.5 w-3.5" />
-                        {editor.id ? "Simpan perubahan" : "Buat batch"}
+                        {editor.id
+                          ? tr(locale, "Simpan perubahan", "Save changes")
+                          : tr(locale, "Buat batch", "Create batch")}
                       </>
                     )}
                   </button>
@@ -1240,4 +1481,3 @@ export function BatchManager() {
     </div>
   );
 }
-

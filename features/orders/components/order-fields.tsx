@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useState } from "react";
 import {
   itemFieldId,
   MAX_ITEM_QUANTITY,
@@ -9,6 +10,8 @@ import {
 } from "@/features/orders/lib/order-items";
 import type { OrderItemValue } from "@/shared/types";
 import { PlusIcon, TrashIcon } from "@/shared/components/icons";
+import { tr, useLocale } from "@/shared/lib/i18n";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 
 const STANDARD_SIZES = ["All Size", "XS", "S", "M", "L", "XL", "XXL", "XXXL"] as const;
 
@@ -21,6 +24,7 @@ export function Label({
   children: ReactNode;
   optional?: boolean;
 }) {
+  const locale = useLocale();
   return (
     <label
       htmlFor={htmlFor}
@@ -28,7 +32,9 @@ export function Label({
     >
       {children}
       {optional ? (
-        <span className="font-normal text-zinc-400 dark:text-zinc-500">(opsional)</span>
+        <span className="font-normal text-zinc-400 dark:text-zinc-500">
+          {tr(locale, "(opsional)", "(optional)")}
+        </span>
       ) : (
         <span className="text-terracotta">*</span>
       )}
@@ -103,6 +109,8 @@ export function OrderItemCard({
   canRemove?: boolean;
   showHeader?: boolean;
 }) {
+  const locale = useLocale();
+  const [confirmRemoveIndex, setConfirmRemoveIndex] = useState<number | null>(null);
   const id = (field: OrderItemField) => itemFieldId(prefix, index, field);
   const error = (field: OrderItemField) => errors[`items.${index}.${field}`];
 
@@ -111,7 +119,9 @@ export function OrderItemCard({
 
   return (
     <fieldset className="m-0 min-w-0 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-[#18212b] p-3.5 sm:p-4">
-      <legend className="sr-only">Item pesanan {index + 1}</legend>
+      <legend className="sr-only">
+        {tr(locale, `Item pesanan ${index + 1}`, `Order item ${index + 1}`)}
+      </legend>
       {showHeader && (
         <div className="flex items-center justify-between gap-2" aria-hidden="true">
           <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-forest dark:text-zinc-100">
@@ -124,9 +134,9 @@ export function OrderItemCard({
             {canRemove && onRemove && (
               <button
                 type="button"
-                onClick={onRemove}
-                aria-label={`Hapus item ${index + 1}`}
-                title="Hapus item"
+                onClick={() => setConfirmRemoveIndex(index)}
+                aria-label={tr(locale, `Hapus item ${index + 1}`, `Remove item ${index + 1}`)}
+                title={tr(locale, "Hapus item", "Remove item")}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 dark:text-zinc-500 transition hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400"
               >
                 <TrashIcon className="h-3.5 w-3.5" />
@@ -138,13 +148,13 @@ export function OrderItemCard({
 
       <div className={showHeader ? "mt-3 grid gap-3 sm:grid-cols-2" : "grid gap-3 sm:grid-cols-2"}>
         <div className="sm:col-span-2">
-          <Label htmlFor={id("product")}>Nama Produk</Label>
+          <Label htmlFor={id("product")}>{tr(locale, "Nama Produk", "Product Name")}</Label>
           <input
             id={id("product")}
             type="text"
             value={item.product}
             onChange={(event) => onChange("product", event.target.value)}
-            placeholder="Contoh: Blouse Linen"
+            placeholder={tr(locale, "Contoh: Blouse Linen", "Example: Linen Blouse")}
             autoComplete="off"
             aria-invalid={Boolean(error("product"))}
             aria-describedby={error("product") ? `${id("product")}-error` : undefined}
@@ -163,7 +173,7 @@ export function OrderItemCard({
             aria-describedby={error("size") ? `${id("size")}-error` : undefined}
             className={inputClass(error("size"))}
           >
-            <option value="">Pilih size…</option>
+            <option value="">{tr(locale, "Pilih size…", "Select size…")}</option>
             {sizes.map((size) => (
               <option key={size} value={size}>{size}</option>
             ))}
@@ -172,13 +182,13 @@ export function OrderItemCard({
         </div>
 
         <div>
-          <Label htmlFor={id("color")}>Varian Warna</Label>
+          <Label htmlFor={id("color")}>{tr(locale, "Varian Warna", "Color Variant")}</Label>
           <input
             id={id("color")}
             type="text"
             value={item.color}
             onChange={(event) => onChange("color", event.target.value)}
-            placeholder="Contoh: Sage, Butter, Hitam"
+            placeholder={tr(locale, "Contoh: Sage, Butter, Hitam", "Example: Sage, Butter, Black")}
             aria-invalid={Boolean(error("color"))}
             aria-describedby={error("color") ? `${id("color")}-error` : undefined}
             className={inputClass(error("color"))}
@@ -187,7 +197,7 @@ export function OrderItemCard({
         </div>
 
         <div>
-          <Label htmlFor={id("quantity")}>Jumlah</Label>
+          <Label htmlFor={id("quantity")}>{tr(locale, "Jumlah", "Quantity")}</Label>
           <input
             id={id("quantity")}
             type="number"
@@ -205,7 +215,7 @@ export function OrderItemCard({
         </div>
 
         <div>
-          <Label htmlFor={id("unitPrice")}>Harga Satuan (Rp)</Label>
+          <Label htmlFor={id("unitPrice")}>{tr(locale, "Harga Satuan (Rp)", "Unit Price (Rp)")}</Label>
           <input
             id={id("unitPrice")}
             type="number"
@@ -214,7 +224,7 @@ export function OrderItemCard({
             step={1000}
             value={item.unitPrice}
             onChange={(event) => onChange("unitPrice", event.target.value)}
-            placeholder="Contoh: 50000"
+            placeholder={tr(locale, "Contoh: 50000", "Example: 50000")}
             aria-invalid={Boolean(error("unitPrice"))}
             aria-describedby={error("unitPrice") ? `${id("unitPrice")}-error` : undefined}
             className={inputClass(error("unitPrice"))}
@@ -222,6 +232,22 @@ export function OrderItemCard({
           <FieldError id={`${id("unitPrice")}-error`} message={error("unitPrice")} />
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmRemoveIndex !== null}
+        title={tr(
+          locale,
+          `Hapus item ${(confirmRemoveIndex ?? 0) + 1}?`,
+          `Delete item ${(confirmRemoveIndex ?? 0) + 1}?`,
+        )}
+        message={tr(locale, "Item ini akan dihapus dari formulir.", "This will remove the item from the form.")}
+        confirmLabel={tr(locale, "Hapus", "Delete")}
+        destructive
+        onConfirm={() => {
+          if (confirmRemoveIndex !== null) onRemove?.();
+          setConfirmRemoveIndex(null);
+        }}
+        onCancel={() => setConfirmRemoveIndex(null)}
+      />
     </fieldset>
   );
 }
@@ -229,12 +255,13 @@ export function OrderItemCard({
 export function AddItemButton({
   onClick,
   disabled,
-  label = "Tambah Item",
+  label,
 }: {
   onClick: () => void;
   disabled?: boolean;
   label?: string;
 }) {
+  const locale = useLocale();
   return (
     <button
       type="button"
@@ -243,7 +270,7 @@ export function AddItemButton({
       className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-forest/30 bg-white dark:bg-[#18212b] text-xs font-semibold text-forest dark:text-zinc-100 transition hover:border-forest/60 dark:hover:border-zinc-400 hover:bg-cream/40 dark:hover:bg-[#243241]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/20 disabled:cursor-not-allowed disabled:opacity-50"
     >
       <PlusIcon className="h-4 w-4" />
-      {label}
+      {label ?? tr(locale, "Tambah Item", "Add Item")}
     </button>
   );
 }

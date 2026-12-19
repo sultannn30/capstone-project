@@ -72,7 +72,7 @@ function ArrowRightIcon({ className }: { className?: string }) {
 }
 
 const INPUT_BASE =
-  "h-11 w-full rounded-xl border border-[#263A50]/12 bg-white/90 text-sm text-[#1f3044] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] outline-none transition placeholder:text-[#9aa8b5] focus:border-[#263A50]/45 focus:bg-white focus:ring-4 focus:ring-[#263A50]/10 disabled:cursor-wait disabled:opacity-70 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-100 dark:shadow-none dark:placeholder:text-zinc-500 dark:focus:border-[#D6B978]/50 dark:focus:bg-white/[0.09] dark:focus:ring-[#D6B978]/10";
+  "h-11 w-full rounded-xl border border-[#263A50]/15 bg-[#FAF8F4] text-sm font-medium text-[#1f3044] outline-none transition placeholder:font-normal placeholder:text-[#93a1ae] focus:border-[#263A50]/50 focus:bg-white focus:ring-4 focus:ring-[#D6B978]/25 disabled:cursor-wait disabled:opacity-70 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-[#D6B978]/55 dark:focus:bg-white/[0.08] dark:focus:ring-[#D6B978]/15";
 
 export function LoginForm() {
   const router = useRouter();
@@ -175,15 +175,9 @@ export function LoginForm() {
   }
 
   return (
-    <section className="relative isolate flex min-h-screen flex-col overflow-hidden bg-[#F7F3EC] px-5 py-5 transition-colors dark:bg-[#0B121A] sm:px-8 lg:px-12 xl:px-16">
-      {/* Latar dekoratif */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute -left-28 -top-32 h-[26rem] w-[26rem] rounded-full bg-[#D6B978]/30 blur-[92px] dark:bg-[#D6B978]/10" />
-        <div className="absolute -right-24 top-1/3 h-80 w-80 rounded-full bg-[#D9A7C0]/25 blur-[92px] dark:bg-[#C46F9E]/10" />
-        <div className="absolute -bottom-28 left-1/4 h-80 w-80 rounded-full bg-[#526B78]/15 blur-[92px] dark:bg-[#3f6385]/20" />
-        <div className="login-grid absolute inset-0" />
-        <div className="absolute right-10 top-24 h-36 w-36 rounded-full border border-[#263A50]/[0.06] dark:border-white/[0.05]" />
-      </div>
+    <section className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-[#F7F3EC] px-4 py-4 transition-colors dark:bg-[#0B121A] sm:px-8 sm:py-6 lg:px-12 xl:px-16">
+      {/* Aksen garis halus sebagai pemisah, bukan ornamen dekoratif */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-px bg-[#263A50]/10 dark:bg-white/10" />
 
       <div className="relative z-10 mx-auto flex w-full max-w-[460px] flex-1 flex-col">
         {/* Top bar */}
@@ -263,37 +257,37 @@ export function LoginForm() {
         </header>
 
         {/* Main content */}
-        <div className="flex flex-1 flex-col justify-center py-8">
+        <div className="flex flex-1 flex-col justify-center py-6 sm:py-8">
           <div className="login-rise" style={{ animationDelay: "60ms" }}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#263A50]/10 bg-white/65 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[#526B78] shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/[0.05] dark:text-[#D6B978]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#D6B978] shadow-[0_0_0_3px_rgba(214,185,120,0.22)]" />
-              {tr(locale, "Sistem internal chiessewby", "chiessewby internal system")}
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#263A50]/10 bg-white/70 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#4E6B5A] sm:text-[11px] dark:border-white/10 dark:bg-white/[0.05] dark:text-[#A9C3B0]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#4E6B5A] dark:bg-[#A9C3B0]" />
+              {tr(locale, "Pre-order · Pembayaran · Produksi", "Pre-order · Payment · Production")}
             </span>
-            <h1 className="mt-4 text-[30px] font-extrabold leading-[1.08] tracking-tight text-[#1F3044] dark:text-white sm:text-[34px]">
-              {tr(locale, "Selamat datang", "Welcome")}{" "}
-              <span className="bg-gradient-to-r from-[#263A50] via-[#526B78] to-[#B08A46] bg-clip-text text-transparent dark:from-[#F4F0E8] dark:via-[#E9D6A8] dark:to-[#D6B978]">
-                {tr(locale, "kembali.", "back.")}
+            <h1 className="mt-4 text-[32px] font-extrabold leading-[1.08] tracking-tight text-[#1F3044] sm:text-[38px] lg:text-[40px] xl:text-[42px] dark:text-white">
+              {tr(locale, "Kelola pesanan,", "Manage orders,")}{" "}
+              <span className="text-[#4E6B5A] dark:text-[#A9C3B0]">
+                {tr(locale, "pantau setiap progres.", "track every step.")}
               </span>
             </h1>
-            <p className="mt-2.5 max-w-[390px] text-[13px] leading-relaxed text-[#68798a] dark:text-zinc-400">
+            <p className="mt-3 max-w-[420px] text-[14px] font-normal leading-relaxed text-[#5f7182] sm:text-[15px] dark:text-zinc-400">
               {tr(
                 locale,
-                "Masuk untuk mengelola pesanan, memantau pelunasan, dan melihat proyeksi penjualan chiessewby.",
-                "Sign in to manage orders, track payments, and view chiessewby sales forecasts.",
+                "Masuk untuk mengelola pre-order, pelunasan pembayaran, dan progres produksi chiessewby dalam satu tempat.",
+                "Sign in to manage chiessewby pre-orders, payments, and production progress in one place.",
               )}
             </p>
           </div>
 
           <form
             onSubmit={handleSubmit}
-            className="login-rise mt-6 space-y-4 rounded-[22px] border border-white/80 bg-white/85 p-5 shadow-[0_30px_70px_-42px_rgba(38,58,80,0.55)] backdrop-blur-xl sm:p-6 dark:border-white/10 dark:bg-[#121c26]/80 dark:shadow-[0_30px_70px_-40px_rgba(0,0,0,0.8)]"
+            className="login-rise mt-6 space-y-4 rounded-2xl border border-[#263A50]/15 bg-white p-4 shadow-[0_18px_44px_-30px_rgba(38,58,80,0.4)] sm:mt-7 sm:p-6 dark:border-white/12 dark:bg-[#111b26] dark:shadow-[0_18px_44px_-28px_rgba(0,0,0,0.85)]"
             style={{ animationDelay: "110ms" }}
             noValidate
           >
             <div>
               <label
                 htmlFor="identifier"
-                className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-[#4e6072] dark:text-zinc-400"
+                className="mb-1.5 block text-[12px] font-semibold uppercase tracking-[0.08em] text-[#4e6072] dark:text-zinc-400"
               >
                 {tr(locale, "Email", "Email")}
               </label>
@@ -326,7 +320,7 @@ export function LoginForm() {
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label
                   htmlFor="password"
-                  className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#4e6072] dark:text-zinc-400"
+                  className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-[#4e6072] dark:text-zinc-400"
                 >
                   Password
                 </label>
@@ -375,7 +369,7 @@ export function LoginForm() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-[12.5px] font-medium">
               <label className="inline-flex cursor-pointer select-none items-center gap-2 text-[#5a6c7d] dark:text-zinc-400">
                 <input
                   type="checkbox"
@@ -396,7 +390,7 @@ export function LoginForm() {
                 id="login-feedback"
                 role={feedback.type === "error" ? "alert" : "status"}
                 aria-live="polite"
-                className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[11.5px] font-medium leading-relaxed ${
+                className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[12.5px] font-medium leading-relaxed ${
                   feedback.type === "error" ? "login-shake" : ""
                 } ${
                   feedback.type === "error"
@@ -421,12 +415,8 @@ export function LoginForm() {
               type="submit"
               disabled={isLoading}
               aria-busy={isLoading}
-              className="group relative mt-1 flex h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-[#263A50] via-[#2d4760] to-[#1E2E40] px-4 text-[13px] font-semibold tracking-tight text-white shadow-[0_18px_34px_-16px_rgba(38,58,80,0.95)] transition duration-200 hover:-translate-y-px hover:shadow-[0_22px_38px_-16px_rgba(38,58,80,1)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#D6B978]/40 active:translate-y-0 disabled:cursor-wait disabled:opacity-85 dark:from-[#D6B978] dark:via-[#E2C98F] dark:to-[#C7A55C] dark:text-[#1B2B3C] dark:shadow-[0_18px_34px_-16px_rgba(214,185,120,0.55)]"
+              className="group flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#263A50] px-4 text-[14px] font-semibold tracking-tight text-white transition duration-200 hover:bg-[#1E2E40] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#D6B978]/45 disabled:cursor-wait disabled:opacity-85 dark:bg-[#D6B978] dark:text-[#1B2B3C] dark:hover:bg-[#E2C98F] dark:focus-visible:ring-[#D6B978]/35"
             >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
-              />
               {isLoading ? (
                 <>
                   <span
@@ -449,7 +439,7 @@ export function LoginForm() {
 
         {/* Footer */}
         <footer
-          className="login-rise flex flex-col items-center justify-between gap-1.5 border-t border-[#263A50]/10 pt-4 text-[10px] text-[#7a8b9b] sm:flex-row dark:border-white/10 dark:text-zinc-500"
+          className="login-rise flex flex-col items-center justify-between gap-1.5 border-t border-[#263A50]/10 pt-4 text-[11px] text-[#6f8192] sm:flex-row dark:border-white/10 dark:text-zinc-500"
           style={{ animationDelay: "240ms" }}
         >
           <p>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { setLocale, tr, useLocale } from "@/shared/lib/i18n";
-import { SESSION_LABEL } from "@/features/orders/lib/orders";
+import { SESSION_LABEL, SESSION_LABEL_EN } from "@/features/orders/lib/orders";
 import { getOwnerProfile } from "@/features/auth/lib/owner";
 import { endSession } from "@/features/auth/lib/session";
 import {
@@ -72,7 +72,7 @@ export function PengaturanView() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            KriyaTrack • Preferensi aplikasi
+            {tr(locale, "KriyaTrack • Preferensi aplikasi", "KriyaTrack • App preferences")}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest dark:text-zinc-100 sm:text-[28px]">
             {tr(locale, "Pengaturan", "Settings")}
@@ -169,10 +169,14 @@ export function PengaturanView() {
             "Data range, notifications, and local storage.",
           )}
         >
-          <InfoRow label={tr(locale, "Sesi aktif", "Active session")} value={SESSION_LABEL} />
+          <InfoRow label={tr(locale, "Sesi aktif", "Active session")} value={tr(locale, SESSION_LABEL, SESSION_LABEL_EN)} />
           <InfoRow
             label={tr(locale, "Pesanan tercatat", "Recorded orders")}
-            value={`${orders.length} pesanan`}
+            value={tr(
+              locale,
+              `${orders.length} pesanan`,
+              `${orders.length} ${orders.length === 1 ? "order" : "orders"}`,
+            )}
           />
           <InfoRow
             label={tr(locale, "Penyimpanan data", "Data storage")}

@@ -190,7 +190,7 @@ function SidebarContent({
               KriyaTrack
             </span>
             <span className="block whitespace-nowrap text-[9px] font-semibold uppercase tracking-[0.22em] text-white/45">
-              Manajemen PO
+              {tr(locale, "Manajemen PO", "PO Management")}
             </span>
           </span>
         </Link>
@@ -199,8 +199,8 @@ function SidebarContent({
           <button
             type="button"
             onClick={onToggleCollapsed}
-            aria-label="Ciutkan sidebar"
-            title="Ciutkan sidebar"
+            aria-label={tr(locale, "Ciutkan sidebar", "Collapse sidebar")}
+            title={tr(locale, "Ciutkan sidebar", "Collapse sidebar")}
             className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60"
           >
             <PanelLeftCloseIcon className="h-4 w-4" />
@@ -212,8 +212,8 @@ function SidebarContent({
         <button
           type="button"
           onClick={onToggleCollapsed}
-          aria-label="Buka sidebar"
-          title="Buka sidebar"
+          aria-label={tr(locale, "Buka sidebar", "Expand sidebar")}
+          title={tr(locale, "Buka sidebar", "Expand sidebar")}
           className="mx-3 mt-3 flex h-8 items-center justify-center rounded-lg bg-white/5 text-white/60 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cream/60"
         >
           <PanelLeftOpenIcon className="h-4 w-4" />
@@ -221,12 +221,12 @@ function SidebarContent({
       )}
 
       <nav
-        aria-label="Menu utama"
+        aria-label={tr(locale, "Menu utama", "Main menu")}
         className={`mt-6 ${collapsed ? "px-2" : "px-3"}`}
       >
         {!collapsed && (
           <p className="px-3 pb-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/40">
-            Menu utama
+            {tr(locale, "Menu utama", "Main menu")}
           </p>
         )}
         <ul className="space-y-1">
@@ -450,13 +450,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 hidden h-12 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/95 px-6 backdrop-blur print:hidden dark:border-zinc-800 dark:bg-[#141c24]/95 lg:flex xl:px-8">
           <div className="flex min-w-0 items-center gap-2 text-[11px]">
-            <span className="font-semibold text-forest">KriyaTrack</span>
-            <span className="text-zinc-300">/</span>
-            <span className="truncate text-zinc-500">{headerTitle}</span>
+            <span className="font-semibold text-forest dark:text-zinc-100">KriyaTrack</span>
+            <span className="text-zinc-300 dark:text-zinc-600">/</span>
+            <span className="truncate text-zinc-500 dark:text-zinc-400">{headerTitle}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
             <span className="rounded-full bg-cream px-2.5 py-1 text-[10px] font-medium text-forest/70 dark:bg-[#1d2833] dark:text-zinc-300">
-              {activeOrdersCount} PO aktif
+              {tr(
+                locale,
+                `${activeOrdersCount} PO aktif`,
+                `${activeOrdersCount} active POs`,
+              )}
             </span>
             <button
               type="button"
@@ -474,7 +478,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setNotifOpen(true)}
-              aria-label={`Buka Notifikasi${alertsCount > 0 ? ` (${alertsCount})` : ""}`}
+              aria-label={tr(
+                locale,
+                `Buka Notifikasi${alertsCount > 0 ? ` (${alertsCount})` : ""}`,
+                `Open notifications${alertsCount > 0 ? ` (${alertsCount})` : ""}`,
+              )}
               aria-expanded={notifOpen}
               title={tr(locale, "Notifikasi", "Notifications")}
               className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-forest transition hover:border-forest/30 hover:bg-cream/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/20 dark:border-zinc-700 dark:bg-[#18212b] dark:text-zinc-200"
@@ -524,12 +532,20 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
             </button>
             <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white/70">
-              {activeOrdersCount} PO aktif
+              {tr(
+                locale,
+                `${activeOrdersCount} PO aktif`,
+                `${activeOrdersCount} active POs`,
+              )}
             </span>
             <button
               type="button"
               onClick={() => setNotifOpen(true)}
-              aria-label={`Buka Notifikasi${alertsCount > 0 ? ` (${alertsCount})` : ""}`}
+              aria-label={tr(
+                locale,
+                `Buka Notifikasi${alertsCount > 0 ? ` (${alertsCount})` : ""}`,
+                `Open notifications${alertsCount > 0 ? ` (${alertsCount})` : ""}`,
+              )}
               aria-expanded={notifOpen}
               className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/15"
             >
@@ -543,7 +559,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              aria-label="Buka menu navigasi"
+              aria-label={tr(locale, "Buka menu navigasi", "Open navigation menu")}
               aria-expanded={menuOpen}
               className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/15"
             >
@@ -559,16 +575,26 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <AlertIcon className="h-4 w-4 shrink-0 text-amber-600" />
                 <p className="flex-1">
                   <strong className="font-semibold">
-                    Penyimpanan browser hampir penuh.
+                    {tr(
+                      locale,
+                      "Penyimpanan browser hampir penuh.",
+                      "Browser storage is almost full.",
+                    )}
                   </strong>{" "}
-                  Pesanan terbaru tetap tampil, tetapi perubahan bisa hilang
-                  setelah halaman dimuat ulang. Hapus pesanan lama atau bukti
-                  pembayaran yang sudah diverifikasi.
+                  {tr(
+                    locale,
+                    "Pesanan terbaru tetap tampil, tetapi perubahan bisa hilang setelah halaman dimuat ulang. Hapus pesanan lama atau bukti pembayaran yang sudah diverifikasi.",
+                    "Recent orders remain visible, but changes may be lost after the page reloads. Delete old orders or payment proofs that have already been verified.",
+                  )}
                 </p>
                 <button
                   type="button"
                   onClick={dismissStorageWarning}
-                  aria-label="Tutup peringatan penyimpanan"
+                  aria-label={tr(
+                    locale,
+                    "Tutup peringatan penyimpanan",
+                    "Dismiss storage warning",
+                  )}
                   className="flex h-6 w-6 items-center justify-center rounded-md text-amber-700 transition hover:bg-amber-100"
                 >
                   <CloseIcon className="h-3.5 w-3.5" />
@@ -676,20 +702,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="fixed inset-0 z-50 lg:hidden">
           <button
             type="button"
-            aria-label="Tutup menu navigasi"
+            aria-label={tr(locale, "Tutup menu navigasi", "Close navigation menu")}
             onClick={() => setMenuOpen(false)}
             className="absolute inset-0 bg-black/40 backdrop-blur-[1px]"
           />
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Navigasi KriyaTrack"
+            aria-label={tr(locale, "Navigasi KriyaTrack", "KriyaTrack navigation")}
             className="relative flex h-full w-[280px] max-w-[82vw] flex-col bg-forest text-white shadow-2xl"
           >
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
-              aria-label="Tutup menu"
+              aria-label={tr(locale, "Tutup menu", "Close menu")}
               className="absolute right-3 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-white/60 transition hover:bg-white/10 hover:text-white"
             >
               <CloseIcon className="h-4 w-4" />

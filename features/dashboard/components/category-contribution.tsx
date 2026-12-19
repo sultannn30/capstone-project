@@ -6,6 +6,7 @@ import {
   type CategoryShare,
 } from "@/features/ai/lib/ai";
 import type { Order } from "@/shared/types";
+import { tr, useLocale } from "@/shared/lib/i18n";
 
 type CategoryContributionProps = {
   orders: Order[];
@@ -35,6 +36,7 @@ function ShareRow({ name, share }: { name: string; share: number }) {
 }
 
 export function CategoryContribution({ orders, mode }: CategoryContributionProps) {
+  const locale = useLocale();
   if (mode === "share") {
     const { items } = computeCategoryShares(orders, "revenue");
     return (
@@ -43,7 +45,9 @@ export function CategoryContribution({ orders, mode }: CategoryContributionProps
           <ShareRow key={item.name} name={item.name} share={item.share} />
         ))}
         {items.length === 0 ? (
-          <p className="text-[11px] text-zinc-400 dark:text-zinc-500">Belum ada data kategori.</p>
+          <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
+            {tr(locale, "Belum ada data kategori.", "No category data yet.")}
+          </p>
         ) : null}
       </div>
     );
@@ -54,17 +58,21 @@ export function CategoryContribution({ orders, mode }: CategoryContributionProps
   return (
     <div className="space-y-2.5">
       <ShareRow
-        name="Pesanan reguler"
+        name={tr(locale, "Pesanan reguler", "Regular orders")}
         share={total > 0 ? breakdown.regular / total : 0}
       />
       <ShareRow
-        name="Pesanan custom"
+        name={tr(locale, "Pesanan custom", "Custom orders")}
         share={total > 0 ? breakdown.custom / total : 0}
       />
       <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
         {total > 0
-          ? `Total ${total.toLocaleString("id-ID")} per sesi.`
-          : "Belum ada data."}
+          ? tr(
+              locale,
+              `Total ${total.toLocaleString("id-ID")} per sesi.`,
+              `Total ${total.toLocaleString("id-ID")} per session.`,
+            )
+          : tr(locale, "Belum ada data.", "No data yet.")}
       </p>
     </div>
   );

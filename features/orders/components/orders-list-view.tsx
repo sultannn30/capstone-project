@@ -16,6 +16,7 @@ import {
   orderTotal,
   remainingBalance,
   SESSION_LABEL,
+  SESSION_LABEL_EN,
 } from "@/features/orders/lib/orders";
 import {
   ACTIVE_STATUSES,
@@ -42,6 +43,13 @@ const STATUS_FILTERS: readonly OrderStatusFilter[] = [
   "Semua",
   ...ACTIVE_STATUSES,
 ];
+
+const SORT_LABELS_EN: Record<OrderSortKey, string> = {
+  newest: "Newest",
+  oldest: "Oldest",
+  "value-desc": "Highest value",
+  "value-asc": "Lowest value",
+};
 
 function StatCard({
   label,
@@ -72,6 +80,7 @@ function StatCard({
 }
 
 function OrderRow({ order }: { order: Order }) {
+  const locale = useLocale();
   const total = orderTotal(order);
   const remaining = remainingBalance(order);
   const paidPct =
@@ -103,7 +112,7 @@ function OrderRow({ order }: { order: Order }) {
             </p>
             {order.dp === 0 && order.proofImage && (
               <span className="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold text-amber-800 dark:text-amber-200">
-                Verifikasi DP
+                {tr(locale, "Verifikasi DP", "Verify DP")}
               </span>
             )}
           </div>
@@ -126,10 +135,10 @@ function OrderRow({ order }: { order: Order }) {
 
       <td className="whitespace-nowrap px-3 py-2.5">
         <p className="text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
-          {formatDate(order.createdAt)}
+          {formatDate(order.createdAt, locale)}
         </p>
         <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
-          {formatTime(order.createdAt)} WIB
+          {formatTime(order.createdAt, locale)} WIB
         </p>
       </td>
 
@@ -137,7 +146,9 @@ function OrderRow({ order }: { order: Order }) {
         <p className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">
           {formatCurrency(total)}
         </p>
-        <p className="text-[10px] text-zinc-400 dark:text-zinc-500">{paidPct}% terbayar</p>
+        <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
+          {tr(locale, `${paidPct}% terbayar`, `${paidPct}% paid`)}
+        </p>
       </td>
 
       <td className="whitespace-nowrap px-3 py-2.5 text-right">
@@ -146,7 +157,7 @@ function OrderRow({ order }: { order: Order }) {
             remaining === 0 ? "text-emerald-700 dark:text-emerald-300" : "text-terracotta"
           }`}
         >
-          {remaining === 0 ? "Lunas" : formatCurrency(remaining)}
+          {remaining === 0 ? tr(locale, "Lunas", "Paid") : formatCurrency(remaining)}
         </p>
       </td>
 
@@ -157,7 +168,11 @@ function OrderRow({ order }: { order: Order }) {
       <td className="px-3 py-2.5 text-right">
         <Link
           href={detailHref}
-          aria-label={`Lihat detail pesanan ${order.code} milik ${order.customerName}`}
+          aria-label={tr(
+            locale,
+            `Lihat detail pesanan ${order.code} milik ${order.customerName}`,
+            `View order details ${order.code} for ${order.customerName}`,
+          )}
           className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2 text-[10px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white group-hover:border-forest/20"
         >
           Detail
@@ -255,8 +270,8 @@ export function OrdersListView() {
           <p className="mt-1 max-w-xl text-sm text-zinc-500 dark:text-zinc-400">
             {tr(
               locale,
-              `Daftar pesanan aktif pada ${SESSION_LABEL} dalam satu tabel ringkas.`,
-              `Active orders for ${SESSION_LABEL} in one structured table.`,
+              `Daftar pesanan aktif pada ${tr(locale, SESSION_LABEL, SESSION_LABEL_EN)} dalam satu tabel ringkas.`,
+              `Active orders for ${tr(locale, SESSION_LABEL, SESSION_LABEL_EN)} in one structured table.`,
             )}
           </p>
         </div>
@@ -350,7 +365,7 @@ export function OrdersListView() {
                     setQuery("");
                     setPage(0);
                   }}
-                  aria-label="Hapus pencarian"
+                  aria-label={tr(locale, "Hapus pencarian", "Clear search")}
                   className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-[#1d2833] hover:text-zinc-600"
                 >
                   <CloseIcon className="h-3.5 w-3.5" />
@@ -391,7 +406,7 @@ export function OrdersListView() {
               htmlFor="date-from"
               className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500"
             >
-              Dari tanggal &amp; waktu
+              {tr(locale, "Dari tanggal & waktu", "From date & time")}
             </label>
             <input
               id="date-from"
@@ -410,7 +425,7 @@ export function OrdersListView() {
               htmlFor="date-to"
               className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500"
             >
-              Sampai tanggal &amp; waktu
+              {tr(locale, "Sampai tanggal & waktu", "To date & time")}
             </label>
             <input
               id="date-to"
@@ -429,7 +444,7 @@ export function OrdersListView() {
               htmlFor="sort-order"
               className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500"
             >
-              Urutkan
+              {tr(locale, "Urutkan", "Sort by")}
             </label>
             <select
               id="sort-order"
@@ -442,7 +457,7 @@ export function OrdersListView() {
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {tr(locale, option.label, SORT_LABELS_EN[option.value])}
                 </option>
               ))}
             </select>
@@ -461,16 +476,24 @@ export function OrdersListView() {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-0.5">
         <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
-          Menampilkan{" "}
+          {tr(locale, "Menampilkan", "Showing")}{" "}
           <span className="font-semibold text-zinc-600 dark:text-zinc-400">{filtered.length}</span>{" "}
-          dari {activeOrders.length} pesanan aktif
-          {filterActive ? " sesuai filter" : ""}
+          {tr(
+            locale,
+            `dari ${activeOrders.length} pesanan aktif`,
+            `of ${activeOrders.length} active orders`,
+          )}
+          {filterActive ? tr(locale, " sesuai filter", " matching filters") : ""}
         </p>
         <Link
           href="/riwayat"
           className="inline-flex items-center gap-1 text-[11px] font-semibold text-forest dark:text-zinc-100 underline-offset-2 hover:underline"
         >
-          Lihat riwayat selesai ({completedCount})
+          {tr(
+            locale,
+            `Lihat riwayat selesai (${completedCount})`,
+            `View completed history (${completedCount})`,
+          )}
           <ChevronRightIcon className="h-3 w-3" />
         </Link>
       </div>
@@ -481,43 +504,46 @@ export function OrdersListView() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] border-collapse text-left">
                 <caption className="sr-only">
-                  Daftar pesanan aktif KriyaTrack beserta status dan sisa
-                  pembayaran
+                  {tr(
+                    locale,
+                    "Daftar pesanan aktif KriyaTrack beserta status dan sisa pembayaran",
+                    "KriyaTrack active orders with status and remaining balance",
+                  )}
                 </caption>
                 <thead>
                   <tr className="border-b border-zinc-100 dark:border-zinc-800 bg-[#F4F0E8/70] dark:bg-[#1d2833]/70 text-[10px] uppercase tracking-[0.1em] text-zinc-500 dark:text-zinc-400">
                     <th scope="col" className="px-3 py-2.5 font-semibold">
-                      Kode PO
+                      {tr(locale, "Kode PO", "PO Code")}
                     </th>
                     <th scope="col" className="px-3 py-2.5 font-semibold">
-                      Pelanggan
+                      {tr(locale, "Pelanggan", "Customer")}
                     </th>
                     <th scope="col" className="px-3 py-2.5 font-semibold">
-                      Produk
+                      {tr(locale, "Produk", "Product")}
                     </th>
                     <th scope="col" className="px-3 py-2.5 font-semibold">
-                      Tanggal
+                      {tr(locale, "Tanggal", "Date")}
                     </th>
                     <th
                       scope="col"
                       className="px-3 py-2.5 text-right font-semibold"
                     >
-                      Total
+                      {tr(locale, "Total", "Total")}
                     </th>
                     <th
                       scope="col"
                       className="px-3 py-2.5 text-right font-semibold"
                     >
-                      Sisa
+                      {tr(locale, "Sisa", "Remaining")}
                     </th>
                     <th scope="col" className="px-3 py-2.5 font-semibold">
-                      Status
+                      {tr(locale, "Status", "Status")}
                     </th>
                     <th
                       scope="col"
                       className="px-3 py-2.5 text-right font-semibold"
                     >
-                      Aksi
+                      {tr(locale, "Aksi", "Action")}
                     </th>
                   </tr>
                 </thead>
@@ -535,7 +561,7 @@ export function OrdersListView() {
               pageSize={PAGE_SIZE}
               total={filtered.length}
               onPageChange={setPage}
-              itemLabel="pesanan aktif"
+              itemLabel={tr(locale, "pesanan aktif", "active orders")}
             />
           </>
         ) : (
@@ -544,19 +570,27 @@ export function OrdersListView() {
               <SearchIcon className="h-5 w-5" />
             </span>
             <p className="mt-4 text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-              Tidak ada pesanan yang cocok
+              {tr(locale, "Tidak ada pesanan yang cocok", "No matching orders")}
             </p>
             <p className="mt-1 max-w-sm text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
               {query.trim()
-                ? `Pencarian “${query.trim()}” tidak menemukan pesanan aktif pada filter ini. Coba kata kunci lain atau reset filter.`
-                : "Belum ada pesanan aktif yang sesuai dengan filter tanggal dan status."}
+                ? tr(
+                    locale,
+                    `Pencarian “${query.trim()}” tidak menemukan pesanan aktif pada filter ini. Coba kata kunci lain atau reset filter.`,
+                    `Search “${query.trim()}” found no active orders with these filters. Try another keyword or reset the filters.`,
+                  )
+                : tr(
+                    locale,
+                    "Belum ada pesanan aktif yang sesuai dengan filter tanggal dan status.",
+                    "No active orders match the date and status filters yet.",
+                  )}
             </p>
             <button
               type="button"
               onClick={resetFilters}
               className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-xs font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580]"
             >
-              Tampilkan semua pesanan
+              {tr(locale, "Tampilkan semua pesanan", "Show all orders")}
             </button>
           </div>
         )}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatCurrency, formatDateTime, initials } from "@/shared/lib/format";
-import { tr, useLocale } from "@/shared/lib/i18n";
+import { statusLabel, tr, useLocale } from "@/shared/lib/i18n";
 import {
   isFullyPaid,
   nextStatus,
@@ -27,6 +27,7 @@ import { useOrders } from "@/features/orders/components/orders-provider";
 import { StatusPill } from "@/features/orders/components/status-pill";
 import { StatusStepper } from "@/features/orders/components/status-stepper";
 import { OrderEditModal } from "@/features/orders/components/order-edit-modal";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 
 function PencilIcon({ className }: { className?: string }) {
   return (
@@ -46,6 +47,14 @@ function PencilIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+
+const STATUS_NOTES_EN: Record<keyof typeof STATUS_NOTES, string> = {
+  DP: "DP received, order added to the waiting list.",
+  Produksi: "Order production has started.",
+  Pelunasan: "Production is complete, awaiting final payment.",
+  "Siap Kirim": "Payment complete, order is ready to ship.",
+  Selesai: "Order received by the customer and archived to history.",
+};
 
 type ActionMessage = { type: "success" | "error"; text: string };
 
@@ -75,6 +84,11 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   const [actionBusy, setActionBusy] = useState<
     "dp" | "paid" | "advance" | null
   >(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    action: () => void;
+  } | null>(null);
 
   const order = orders.find((item) => item.id === orderId);
   const dpValue = dpInput ?? (order && order.dp > 0 ? String(order.dp) : "");
@@ -100,16 +114,20 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
     return (
       <div className="mx-auto max-w-md py-16 text-center">
         <p className="text-sm font-semibold text-forest dark:text-zinc-100">
-          Pesanan tidak ditemukan
+          {tr(locale, "Pesanan tidak ditemukan", "Order not found")}
         </p>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          Data pesanan mungkin sudah dihapus atau tautan tidak valid.
+          {tr(
+            locale,
+            "Data pesanan mungkin sudah dihapus atau tautan tidak valid.",
+            "The order may have been deleted or the link is invalid.",
+          )}
         </p>
         <Link
           href="/pelacakan"
           className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-xs font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580]"
         >
-          Kembali ke Pelacakan Status
+          {tr(locale, "Kembali ke Pelacakan Status", "Back to Order Tracking")}
         </Link>
       </div>
     );
@@ -138,7 +156,14 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
     setActionBusy(null);
     setMessage(
       result.ok
-        ? { type: "success", text: `Status berhasil diperbarui ke ${result.status}.` }
+        ? {
+            type: "success",
+            text: tr(
+              locale,
+              `Status berhasil diperbarui ke ${statusLabel(result.status, locale)}.`,
+              `Status updated to ${statusLabel(result.status, locale)}.`,
+            ),
+          }
         : { type: "error", text: result.message },
     );
   }
@@ -148,7 +173,10 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
 
     const parsed = Number(dpValue);
     if (!dpValue.trim() || !Number.isFinite(parsed)) {
-      setMessage({ type: "error", text: "Isi nominal DP terlebih dahulu." });
+      setMessage({
+        type: "error",
+        text: tr(locale, "Isi nominal DP terlebih dahulu.", "Enter the DP amount first."),
+      });
       return;
     }
 
@@ -160,7 +188,11 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
       result.ok
         ? {
             type: "success",
-            text: `Nominal DP ${formatCurrency(result.dp)} tercatat di pembayaran dan riwayat.`,
+            text: tr(
+              locale,
+              `Nominal DP ${formatCurrency(result.dp)} tercatat di pembayaran dan riwayat.`,
+              `DP amount ${formatCurrency(result.dp)} recorded in payments and history.`,
+            ),
           }
         : { type: "error", text: result.message },
     );
@@ -170,59 +202,71 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   async function handleDelete() {
     if (!order || deleting) return;
     const isCompleted = order.status === "Selesai";
-    const confirmed = window.confirm(
-      isCompleted
-        ? tr(
-            locale,
-            "Pesanan berstatus Selesai akan dihapus permanen beserta riwayatnya. Lanjutkan?",
-            "This completed order and its history will be permanently deleted. Continue?",
-          )
-        : tr(
-            locale,
-            "Hapus pesanan ini? Tindakan ini tidak bisa dibatalkan.",
-            "Delete this order? This cannot be undone.",
-          ),
-    );
-    if (!confirmed) return;
-
-    setDeleting(true);
-    setDeleteError(null);
-    const result = await deleteOrder(order.id, { force: isCompleted });
-    if (!result.ok) {
-      setDeleting(false);
-      setDeleteError(
-        result.message ??
-          tr(locale, "Pesanan gagal dihapus.", "Failed to delete order."),
-      );
-      return;
-    }
-    router.push("/pesanan");
-    router.refresh();
+    setConfirmDialog({
+      title: tr(locale, "Hapus pesanan ini?", "Delete this order?"),
+      message: tr(locale, "Tindakan ini tidak bisa dibatalkan.", "This action cannot be undone."),
+      action: () => {
+        void (async () => {
+          setDeleting(true);
+          setDeleteError(null);
+          const result = await deleteOrder(order.id, { force: isCompleted });
+          if (!result.ok) {
+            setDeleting(false);
+            setDeleteError(
+              result.message ??
+                tr(locale, "Pesanan gagal dihapus.", "Failed to delete order."),
+            );
+            return;
+          }
+          router.push("/pesanan");
+          router.refresh();
+        })();
+      },
+    });
   }
 
   async function handleMarkPaid() {
     if (!order || actionBusy) return;
-    const confirmed = window.confirm(
-      `Catat pelunasan sebesar ${formatCurrency(remaining)} untuk pesanan ini? Tindakan ini akan menandai pembayaran lunas.`,
-    );
-    if (!confirmed) return;
-
-    setActionBusy("paid");
-    setMessage(null);
-    const result = await markPaid(order.id);
-    setActionBusy(null);
-    setMessage(
-      result.ok
-        ? {
-            type: "success",
-            text: "Pelunasan dicatat. Sisa pembayaran kini Rp 0 dan status Siap Kirim terbuka.",
-          }
-        : { type: "error", text: result.message },
-    );
+    setConfirmDialog({
+      title: tr(locale, `Catat pelunasan sebesar ${formatCurrency(remaining)} untuk pesanan ini? Tindakan ini akan menandai pembayaran lunas.`, `Record a final payment of ${formatCurrency(remaining)} for this order? This will mark the order as fully paid.`),
+      message: tr(locale, `Tindakan ini akan menandai pembayaran lunas.`, `This will mark the order as fully paid.`),
+      action: () => {
+        void (async () => {
+          setActionBusy("paid");
+          setMessage(null);
+          const result = await markPaid(order.id);
+          setActionBusy(null);
+          setMessage(
+            result.ok
+              ? {
+                  type: "success",
+                  text: tr(
+                    locale,
+                    "Pelunasan dicatat. Sisa pembayaran kini Rp 0 dan status Siap Kirim terbuka.",
+                    "Final payment recorded. The remaining balance is now Rp 0 and the Ready to Ship status is unlocked.",
+                  ),
+                }
+              : { type: "error", text: result.message },
+          );
+        })();
+      },
+    });
   }
 
   return (
     <div>
+      <ConfirmDialog
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title ?? ""}
+        message={confirmDialog?.message ?? ""}
+        confirmLabel={confirmDialog ? tr(locale, "Hapus", "Delete") : undefined}
+        destructive
+        onConfirm={() => {
+          if (confirmDialog) confirmDialog.action();
+          setConfirmDialog(null);
+        }}
+        onCancel={() => setConfirmDialog(null)}
+      />
       <Link
         href={backHref}
         className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 transition hover:text-forest dark:hover:text-white print:hidden"
@@ -317,9 +361,15 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
       <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div className="space-y-4">
           <section className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
-            <h2 className="text-xs font-semibold text-forest dark:text-zinc-100">Alur status pesanan</h2>
+            <h2 className="text-xs font-semibold text-forest dark:text-zinc-100">
+              {tr(locale, "Alur status pesanan", "Order status flow")}
+            </h2>
             <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
-              Status hanya dapat maju satu langkah dan setiap perubahan tercatat.
+              {tr(
+                locale,
+                "Status hanya dapat maju satu langkah dan setiap perubahan tercatat.",
+                "Status can only advance one step at a time and every change is recorded.",
+              )}
             </p>
             <div className="mt-4">
               <StatusStepper status={order.status} />
@@ -329,17 +379,32 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           <section className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold text-forest dark:text-zinc-100">
-                Rincian pesanan
+                {tr(locale, "Rincian pesanan", "Order details")}
               </h2>
               <div className="text-right text-[10px] text-zinc-400 dark:text-zinc-500">
-                <p>Dibuat {formatDateTime(order.createdAt)} WIB</p>
-                <p>Diperbarui {formatDateTime(order.updatedAt)} WIB</p>
+                <p>
+                  {tr(
+                    locale,
+                    `Dibuat ${formatDateTime(order.createdAt, locale)} WIB`,
+                    `Created ${formatDateTime(order.createdAt, locale)} WIB`,
+                  )}
+                </p>
+                <p>
+                  {tr(
+                    locale,
+                    `Diperbarui ${formatDateTime(order.updatedAt, locale)} WIB`,
+                    `Updated ${formatDateTime(order.updatedAt, locale)} WIB`,
+                  )}
+                </p>
               </div>
             </div>
             <dl className="mt-2">
-              <InfoRow label="Kontak" value={order.contact} />
-              <InfoRow label="Produk" value={order.product} />
-              <InfoRow label="Spesifikasi custom" value={order.variant || "—"} />
+              <InfoRow label={tr(locale, "Kontak", "Contact")} value={order.contact} />
+              <InfoRow label={tr(locale, "Produk", "Product")} value={order.product} />
+              <InfoRow
+                label={tr(locale, "Spesifikasi custom", "Custom specification")}
+                value={order.variant || "—"}
+              />
               {order.batch && (
                 <>
                   <InfoRow label="Batch PO" value={order.batch.title} />
@@ -353,11 +418,14 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                 </>
               )}
               <InfoRow
-                label="Kuantitas"
+                label={tr(locale, "Kuantitas", "Quantity")}
                 value={`${order.quantity} pcs × ${formatCurrency(order.unitPrice)}`}
               />
-              <InfoRow label="Alamat pengiriman" value={order.shippingAddress} />
-              <InfoRow label="Catatan" value={order.notes || "—"} />
+              <InfoRow
+                label={tr(locale, "Alamat pengiriman", "Shipping address")}
+                value={order.shippingAddress}
+              />
+              <InfoRow label={tr(locale, "Catatan", "Notes")} value={order.notes || "—"} />
             </dl>
           </section>
 
@@ -365,21 +433,29 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             <section className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xs font-semibold text-forest dark:text-zinc-100">
-                  Bukti pembayaran
+                  {tr(locale, "Bukti pembayaran", "Payment proof")}
                 </h2>
                 <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
-                  Dilampirkan lewat form publik
+                  {tr(locale, "Dilampirkan lewat form publik", "Attached via public form")}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setProofOpen(true)}
-                aria-label={`Perbesar bukti pembayaran ${order.code}`}
+                aria-label={tr(
+                  locale,
+                  `Perbesar bukti pembayaran ${order.code}`,
+                  `Enlarge payment proof ${order.code}`,
+                )}
                 className="mt-3 block w-full cursor-zoom-in overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#141c24] transition hover:border-forest/30 dark:hover:border-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
               >
                 <Image
                   src={order.proofImage}
-                  alt={`Bukti pembayaran ${order.code}`}
+                  alt={tr(
+                    locale,
+                    `Bukti pembayaran ${order.code}`,
+                    `Payment proof ${order.code}`,
+                  )}
                   width={960}
                   height={640}
                   unoptimized
@@ -387,17 +463,25 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                 />
               </button>
               <p className="mt-2 text-[10px] text-zinc-400 dark:text-zinc-500">
-                Klik gambar untuk melihat ukuran penuh.
+                {tr(
+                  locale,
+                  "Klik gambar untuk melihat ukuran penuh.",
+                  "Click the image to view it at full size.",
+                )}
               </p>
             </section>
           )}
 
           <section className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
             <h2 className="text-xs font-semibold text-forest dark:text-zinc-100">
-              Riwayat pesanan
+              {tr(locale, "Riwayat pesanan", "Order history")}
             </h2>
             <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
-              Perubahan status dan pencatatan pembayaran, terbaru di atas.
+              {tr(
+                locale,
+                "Perubahan status dan pencatatan pembayaran, terbaru di atas.",
+                "Status changes and payment records, newest first.",
+              )}
             </p>
 
             <ol className="relative mt-4 space-y-4 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-zinc-200">
@@ -419,19 +503,24 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                   <div className="min-w-0 pb-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                        {entry.status}
+                        {statusLabel(entry.status, locale)}
                       </p>
                       {index === 0 && (
                         <span className="rounded-full bg-cream dark:bg-[#243241] px-1.5 py-0.5 text-[9px] font-semibold text-forest dark:text-zinc-100">
-                          Terbaru
+                          {tr(locale, "Terbaru", "Latest")}
                         </span>
                       )}
                     </div>
                     <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
-                      {formatDateTime(entry.at)} WIB
+                      {formatDateTime(entry.at, locale)} WIB
                     </p>
                     <p className="mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                      {entry.note ?? STATUS_NOTES[entry.status]}
+                      {entry.note ??
+                        tr(
+                          locale,
+                          STATUS_NOTES[entry.status],
+                          STATUS_NOTES_EN[entry.status],
+                        )}
                     </p>
                   </div>
                 </li>
@@ -447,25 +536,31 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                 <WalletIcon className="h-4 w-4" />
               </span>
               <h2 className="text-xs font-semibold text-forest dark:text-zinc-100">
-                Ringkasan pembayaran
+                {tr(locale, "Ringkasan pembayaran", "Payment summary")}
               </h2>
             </div>
 
             <dl className="mt-4 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-zinc-500 dark:text-zinc-400">Total harga</dt>
+                <dt className="text-zinc-500 dark:text-zinc-400">
+                  {tr(locale, "Total harga", "Total price")}
+                </dt>
                 <dd className="font-semibold text-zinc-900 dark:text-zinc-100">
                   {formatCurrency(total)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-zinc-500 dark:text-zinc-400">DP / terbayar</dt>
+                <dt className="text-zinc-500 dark:text-zinc-400">
+                  {tr(locale, "DP / terbayar", "DP / paid")}
+                </dt>
                 <dd className="font-semibold text-zinc-900 dark:text-zinc-100">
                   {formatCurrency(paid)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3 border-t border-dashed border-zinc-200 dark:border-zinc-800 pt-2">
-                <dt className="font-medium text-zinc-600 dark:text-zinc-400">Sisa pelunasan</dt>
+                <dt className="font-medium text-zinc-600 dark:text-zinc-400">
+                  {tr(locale, "Sisa pelunasan", "Remaining balance")}
+                </dt>
                 <dd
                   className={`text-base font-bold ${
                     remaining === 0 ? "text-emerald-700 dark:text-emerald-300" : "text-terracotta"
@@ -494,8 +589,11 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-2 text-[10px] leading-relaxed text-amber-900 dark:text-amber-200">
                 <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
                 <p>
-                  Bukti transfer sudah dilampirkan, tetapi belum ada nominal DP
-                  yang dicatat. Cocokkan bukti lalu isi nominal di bawah.
+                  {tr(
+                    locale,
+                    "Bukti transfer sudah dilampirkan, tetapi belum ada nominal DP yang dicatat. Cocokkan bukti lalu isi nominal di bawah.",
+                    "A transfer proof has been attached, but no DP amount has been recorded yet. Verify the proof and enter the amount below.",
+                  )}
                 </p>
               </div>
             )}
@@ -507,7 +605,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                     htmlFor="dp-amount"
                     className="text-[10px] font-semibold text-zinc-600 dark:text-zinc-400"
                   >
-                    DP / terbayar (Rp)
+                    {tr(locale, "DP / terbayar (Rp)", "DP / paid (Rp)")}
                   </label>
                   <div className="flex gap-1.5">
                     <button
@@ -524,7 +622,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                       onClick={() => setDpInput(String(total))}
                       className="rounded-md bg-white dark:bg-[#18212b] px-1.5 py-0.5 text-[9px] font-semibold text-zinc-600 dark:text-zinc-400 ring-1 ring-inset ring-zinc-200 transition hover:bg-zinc-50 dark:hover:bg-[#1d2833] disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      Lunas
+                      {tr(locale, "Lunas", "Paid")}
                     </button>
                   </div>
                 </div>
@@ -548,12 +646,17 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                     aria-busy={actionBusy === "dp"}
                     className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3 text-[11px] font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580] focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-wait disabled:opacity-60"
                   >
-                    {actionBusy === "dp" ? "Menyimpan..." : "Simpan"}
+                    {actionBusy === "dp"
+                      ? tr(locale, "Menyimpan...", "Saving...")
+                      : tr(locale, "Simpan", "Save")}
                   </button>
                 </div>
                 <p className="mt-1.5 text-[10px] leading-relaxed text-zinc-400 dark:text-zinc-500">
-                  Isi sesuai bukti transfer yang sudah diverifikasi. Perubahan
-                  nominal tercatat di riwayat pesanan.
+                  {tr(
+                    locale,
+                    "Isi sesuai bukti transfer yang sudah diverifikasi. Perubahan nominal tercatat di riwayat pesanan.",
+                    "Enter the amount per the verified transfer proof. Amount changes are recorded in the order history.",
+                  )}
                 </p>
               </div>
             )}
@@ -568,27 +671,35 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               >
                 <WalletIcon className="h-4 w-4" />
                 {actionBusy === "paid"
-                  ? "Menyimpan pelunasan..."
-                  : `Catat Pelunasan ${formatCurrency(remaining)}`}
+                  ? tr(locale, "Menyimpan pelunasan...", "Saving payment...")
+                  : tr(
+                      locale,
+                      `Catat Pelunasan ${formatCurrency(remaining)}`,
+                      `Record Payment ${formatCurrency(remaining)}`,
+                    )}
               </button>
             ) : (
               <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
                 <CheckIcon className="h-4 w-4 shrink-0" />
-                Lunas — sisa pembayaran Rp 0
+                {tr(locale, "Lunas — sisa pembayaran Rp 0", "Paid off — Rp 0 remaining")}
               </div>
             )}
           </section>
 
           <section className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] p-4 shadow-[0_1px_2px_rgba(16,24,20,0.04)] sm:p-5">
             <h2 className="text-xs font-semibold text-forest dark:text-zinc-100">
-              Perbarui status
+              {tr(locale, "Perbarui status", "Update status")}
             </h2>
 
             {next && (
               <div className="mt-2 flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300">{order.status}</span>
+                <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                  {statusLabel(order.status, locale)}
+                </span>
                 <ChevronRightIcon className="h-3 w-3" />
-                <span className="font-semibold text-forest dark:text-zinc-100">{next}</span>
+                <span className="font-semibold text-forest dark:text-zinc-100">
+                  {statusLabel(next, locale)}
+                </span>
               </div>
             )}
 
@@ -596,8 +707,17 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-2 text-[10px] leading-relaxed text-amber-900 dark:text-amber-200">
                 <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
                 <p>
-                  Sisa pembayaran {formatCurrency(remaining)}. Tombol{" "}
-                  <strong>Siap Kirim</strong> aktif setelah pelunasan dicatat.
+                  {tr(
+                    locale,
+                    `Sisa pembayaran ${formatCurrency(remaining)}. Tombol `,
+                    `Remaining balance ${formatCurrency(remaining)}. The `,
+                  )}
+                  <strong>{statusLabel("Siap Kirim", locale)}</strong>
+                  {tr(
+                    locale,
+                    " aktif setelah pelunasan dicatat.",
+                    " button becomes available once payment is recorded.",
+                  )}
                 </p>
               </div>
             )}
@@ -611,31 +731,46 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                 className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-forest dark:bg-[#3d566b] px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-forest-700 dark:hover:bg-[#4a6580] focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-zinc-300 dark:disabled:bg-zinc-700"
               >
                 {actionBusy === "advance"
-                  ? "Memperbarui status..."
-                  : `Lanjutkan ke ${next}`}
+                  ? tr(locale, "Memperbarui status...", "Updating status...")
+                  : tr(
+                      locale,
+                      `Lanjutkan ke ${statusLabel(next, locale)}`,
+                      `Continue to ${statusLabel(next, locale)}`,
+                    )}
               </button>
             ) : (
               <div className="mt-3 space-y-2">
                 <div className="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
                   <CheckIcon className="h-4 w-4 shrink-0" />
                   {completed
-                    ? "Pesanan sudah selesai dan masuk riwayat."
-                    : "Pesanan sudah berada di status akhir."}
+                    ? tr(
+                        locale,
+                        "Pesanan sudah selesai dan masuk riwayat.",
+                        "Order is completed and in history.",
+                      )
+                    : tr(
+                        locale,
+                        "Pesanan sudah berada di status akhir.",
+                        "Order is already at its final status.",
+                      )}
                 </div>
                 {completed && (
                   <Link
                     href="/riwayat"
                     className="inline-flex h-9 w-full items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-600 dark:text-zinc-400 transition hover:bg-zinc-50 dark:hover:bg-[#1d2833]"
                   >
-                    Lihat di Riwayat Pesanan
+                    {tr(locale, "Lihat di Riwayat Pesanan", "View in Order History")}
                   </Link>
                 )}
               </div>
             )}
 
             <p className="mt-2.5 text-[10px] leading-relaxed text-zinc-400 dark:text-zinc-500">
-              Perubahan status otomatis tersimpan pada riwayat beserta waktu
-              kejadian.
+              {tr(
+                locale,
+                "Perubahan status otomatis tersimpan pada riwayat beserta waktu kejadian.",
+                "Status changes are automatically saved to history along with their timestamp.",
+              )}
             </p>
 
             {message && (
@@ -675,12 +810,16 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Bukti pembayaran ${order.code}`}
+          aria-label={tr(
+            locale,
+            `Bukti pembayaran ${order.code}`,
+            `Payment proof ${order.code}`,
+          )}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
         >
           <button
             type="button"
-            aria-label="Tutup bukti pembayaran"
+            aria-label={tr(locale, "Tutup bukti pembayaran", "Close payment proof")}
             onClick={() => setProofOpen(false)}
             className="absolute inset-0 cursor-zoom-out"
           />
@@ -688,14 +827,18 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             <button
               type="button"
               onClick={() => setProofOpen(false)}
-              aria-label="Tutup bukti pembayaran"
+              aria-label={tr(locale, "Tutup bukti pembayaran", "Close payment proof")}
               className="absolute -top-10 right-0 flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/20 sm:-right-10 sm:top-0"
             >
               <CloseIcon className="h-5 w-5" />
             </button>
             <Image
               src={order.proofImage}
-              alt={`Bukti pembayaran ${order.code}`}
+              alt={tr(
+                locale,
+                `Bukti pembayaran ${order.code}`,
+                `Payment proof ${order.code}`,
+              )}
               width={1600}
               height={1200}
               unoptimized

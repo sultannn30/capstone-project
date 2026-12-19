@@ -1,50 +1,84 @@
+type FormatLocale = "id" | "en";
+
+const INTL_LOCALE: Record<FormatLocale, string> = {
+  id: "id-ID",
+  en: "en-GB",
+};
+
 const currencyFormatter = new Intl.NumberFormat("id-ID", {
   style: "currency",
   currency: "IDR",
   maximumFractionDigits: 0,
 });
 
-const dateFormatter = new Intl.DateTimeFormat("id-ID", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Asia/Jakarta",
-});
+const dateFormatters: Record<FormatLocale, Intl.DateTimeFormat> = {
+  id: new Intl.DateTimeFormat(INTL_LOCALE.id, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }),
+  en: new Intl.DateTimeFormat(INTL_LOCALE.en, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }),
+};
 
-const dateOnlyFormatter = new Intl.DateTimeFormat("id-ID", {
-  dateStyle: "medium",
-  timeZone: "Asia/Jakarta",
-});
+const dateOnlyFormatters: Record<FormatLocale, Intl.DateTimeFormat> = {
+  id: new Intl.DateTimeFormat(INTL_LOCALE.id, {
+    dateStyle: "medium",
+    timeZone: "Asia/Jakarta",
+  }),
+  en: new Intl.DateTimeFormat(INTL_LOCALE.en, {
+    dateStyle: "medium",
+    timeZone: "Asia/Jakarta",
+  }),
+};
 
-const timeOnlyFormatter = new Intl.DateTimeFormat("id-ID", {
-  timeStyle: "short",
-  timeZone: "Asia/Jakarta",
-});
+const timeOnlyFormatters: Record<FormatLocale, Intl.DateTimeFormat> = {
+  id: new Intl.DateTimeFormat(INTL_LOCALE.id, {
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }),
+  en: new Intl.DateTimeFormat(INTL_LOCALE.en, {
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }),
+};
 
-const shortDateFormatter = new Intl.DateTimeFormat("id-ID", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  timeZone: "Asia/Jakarta",
-});
+const shortDateFormatters: Record<FormatLocale, Intl.DateTimeFormat> = {
+  id: new Intl.DateTimeFormat(INTL_LOCALE.id, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }),
+  en: new Intl.DateTimeFormat(INTL_LOCALE.en, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }),
+};
 
 export function formatCurrency(value: number) {
   return currencyFormatter.format(Number.isFinite(value) ? value : 0);
 }
 
-export function formatDateTime(iso: string) {
-  return dateFormatter.format(new Date(iso));
+export function formatDateTime(iso: string, locale: FormatLocale = "id") {
+  return dateFormatters[locale].format(new Date(iso));
 }
 
-export function formatDate(iso: string) {
-  return dateOnlyFormatter.format(new Date(iso));
+export function formatDate(iso: string, locale: FormatLocale = "id") {
+  return dateOnlyFormatters[locale].format(new Date(iso));
 }
 
-export function formatShortDate(iso: string) {
-  return shortDateFormatter.format(new Date(iso));
+export function formatShortDate(iso: string, locale: FormatLocale = "id") {
+  return shortDateFormatters[locale].format(new Date(iso));
 }
 
-export function formatTime(iso: string) {
-  return timeOnlyFormatter.format(new Date(iso));
+export function formatTime(iso: string, locale: FormatLocale = "id") {
+  return timeOnlyFormatters[locale].format(new Date(iso));
 }
 
 export function formatNumber(value: number) {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { formatCurrency, formatDateTime, initials } from "@/shared/lib/format";
+import { statusLabel, tr, useLocale } from "@/shared/lib/i18n";
 import { isCompletedOrder, remainingBalance } from "@/features/orders/lib/orders";
 import { ACTIVE_STATUSES, type OrderStatus } from "@/shared/types";
 import { AlertIcon, ChevronRightIcon, HistoryIcon } from "@/shared/components/icons";
@@ -11,6 +12,7 @@ import { OrdersHubTabs } from "@/features/orders/components/orders-hub-tabs";
 import { StatusPill } from "@/features/orders/components/status-pill";
 
 export function TrackingListView() {
+  const locale = useLocale();
   const { orders } = useOrders();
 
   const activeOrders = useMemo(
@@ -46,14 +48,17 @@ export function TrackingListView() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-            Menu Progres & Pelunasan
+            {tr(locale, "Menu Progres & Pelunasan", "Progress & Payment Menu")}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest dark:text-zinc-100 sm:text-[28px]">
-            Progres &amp; Pelunasan
+            {tr(locale, "Progres & Pelunasan", "Progress & Payment")}
           </h1>
           <p className="mt-1 max-w-xl text-sm text-zinc-500 dark:text-zinc-400">
-            Perbarui progres pesanan aktif secara berurutan, catat pelunasan,
-            dan lihat riwayat perubahan status lengkap dengan waktunya.
+            {tr(
+              locale,
+              "Perbarui progres pesanan aktif secara berurutan, catat pelunasan, dan lihat riwayat perubahan status lengkap dengan waktunya.",
+              "Update active order progress in sequence, record balance payments, and view the full status change history with timestamps.",
+            )}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2 self-start">
@@ -62,7 +67,11 @@ export function TrackingListView() {
             className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 transition hover:border-forest/30 dark:hover:border-zinc-500 hover:text-forest dark:hover:text-white"
           >
             <HistoryIcon className="h-3.5 w-3.5" />
-            Riwayat selesai ({completedCount})
+            {tr(
+              locale,
+              `Riwayat selesai (${completedCount})`,
+              `Completed history (${completedCount})`,
+            )}
           </Link>
         </div>
       </div>
@@ -74,7 +83,9 @@ export function TrackingListView() {
             className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-3 py-2.5 shadow-[0_1px_2px_rgba(16,24,20,0.04)]"
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">{status}</p>
+              <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                {statusLabel(status, locale)}
+              </p>
               <span className="font-mono text-sm font-bold text-forest dark:text-zinc-100">
                 {counts.get(status) ?? 0}
               </span>
@@ -86,19 +97,30 @@ export function TrackingListView() {
       <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-3 text-[11px] leading-relaxed text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
         <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
         <p>
-          <strong className="font-semibold">Aturan pelunasan.</strong> Status{" "}
-          <strong>Siap Kirim</strong> terkunci selama sisa pembayaran belum Rp 0.
-          Catat pelunasan pada halaman detail sebelum memindahkan status.
+          <strong className="font-semibold">
+            {tr(locale, "Aturan pelunasan.", "Payment rule.")}
+          </strong>{" "}
+          {tr(locale, "Status ", "")}
+          <strong>{statusLabel("Siap Kirim", locale)}</strong>
+          {tr(
+            locale,
+            " terkunci selama sisa pembayaran belum Rp 0. Catat pelunasan pada halaman detail sebelum memindahkan status.",
+            " is locked until the remaining balance is Rp 0. Record the balance payment on the detail page before changing the status.",
+          )}
         </p>
       </div>
 
       <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
         <div className="flex items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 px-4 py-3">
           <h2 className="text-xs font-semibold text-forest dark:text-zinc-100">
-            Pesanan aktif ({sorted.length})
+            {tr(
+              locale,
+              `Pesanan aktif (${sorted.length})`,
+              `Active orders (${sorted.length})`,
+            )}
           </h2>
           <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
-            Klik pesanan untuk memperbarui status
+            {tr(locale, "Klik pesanan untuk memperbarui status", "Click an order to update its status")}
           </span>
         </div>
 
@@ -133,7 +155,11 @@ export function TrackingListView() {
                       </p>
                       {lastEntry && (
                         <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
-                          Diperbarui {formatDateTime(lastEntry.at)} WIB
+                          {tr(
+                            locale,
+                            `Diperbarui ${formatDateTime(lastEntry.at, locale)} WIB`,
+                            `Updated ${formatDateTime(lastEntry.at, locale)} WIB`,
+                          )}
                         </p>
                       )}
                     </div>
@@ -142,7 +168,7 @@ export function TrackingListView() {
                       <StatusPill status={order.status} />
                       <div className="text-right">
                         <p className="text-[9px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-                          Sisa
+                          {tr(locale, "Sisa", "Remaining")}
                         </p>
                         <p
                           className={`text-xs font-semibold ${
@@ -164,16 +190,20 @@ export function TrackingListView() {
         ) : (
           <div className="px-6 py-14 text-center">
             <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-              Belum ada pesanan untuk dilacak
+              {tr(locale, "Belum ada pesanan untuk dilacak", "No orders to track yet")}
             </p>
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Tambahkan pesanan PO terlebih dahulu melalui menu Input Pesanan.
+              {tr(
+                locale,
+                "Tambahkan pesanan PO terlebih dahulu melalui menu Input Pesanan.",
+                "Add a PO order first through the Order Input menu.",
+              )}
             </p>
             <Link
               href="/pesanan/baru"
               className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-xs font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580]"
             >
-              Tambah PO sekarang
+              {tr(locale, "Tambah PO sekarang", "Add PO now")}
             </Link>
           </div>
         )}

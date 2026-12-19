@@ -9,7 +9,7 @@ import {
   formatTime,
   initials,
 } from "@/shared/lib/format";
-import { tr, useLocale } from "@/shared/lib/i18n";
+import { statusLabel, tr, useLocale } from "@/shared/lib/i18n";
 import { orderTotal, remainingBalance } from "@/features/orders/lib/orders";
 import type { Order } from "@/shared/types";
 import {
@@ -25,6 +25,7 @@ import {
 import { useOrders } from "@/features/orders/components/orders-provider";
 import { OrdersHubTabs } from "@/features/orders/components/orders-hub-tabs";
 import { Pagination } from "@/shared/components/pagination";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { StatusPill } from "@/features/orders/components/status-pill";
 import type { DeletedOrderRecord } from "@/features/orders/lib/deleted-orders-store";
 
@@ -84,6 +85,7 @@ function DeletedRow({
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const locale = useLocale();
   const order: Order = record.order;
   const total = orderTotal(order);
   const paid = Math.min(order.dp, total);
@@ -98,7 +100,7 @@ function DeletedRow({
             {order.code}
           </p>
           <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-red-50 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-red-600 ring-1 ring-inset ring-red-200 dark:bg-red-950/40 dark:text-red-300 dark:ring-red-900/60">
-            Dihapus
+            {tr(locale, "Dihapus", "Deleted")}
           </span>
         </td>
 
@@ -136,16 +138,16 @@ function DeletedRow({
             {formatCurrency(total)}
           </p>
           <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
-            Dibayar {formatCurrency(paid)}
+            {tr(locale, `Dibayar ${formatCurrency(paid)}`, `Paid ${formatCurrency(paid)}`)}
           </p>
         </td>
 
         <td className="whitespace-nowrap px-3 py-2.5">
           <p className="text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
-            {formatDate(record.deletedAt)}
+            {formatDate(record.deletedAt, locale)}
           </p>
           <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
-            {formatTime(record.deletedAt)} WIB
+            {formatTime(record.deletedAt, locale)} WIB
             {record.deletedBy ? ` • ${record.deletedBy}` : ""}
           </p>
         </td>
@@ -155,10 +157,14 @@ function DeletedRow({
             type="button"
             onClick={onToggle}
             aria-expanded={expanded}
-            aria-label={`Rincian pesanan dihapus ${order.code}`}
+            aria-label={tr(
+              locale,
+              `Rincian pesanan dihapus ${order.code}`,
+              `Details for deleted order ${order.code}`,
+            )}
             className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 px-2 text-[10px] font-semibold text-zinc-600 transition hover:border-forest/30 hover:text-forest dark:border-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-500 dark:hover:text-white"
           >
-            Rincian
+            {tr(locale, "Rincian", "Details")}
             <ChevronDownIcon
               className={`h-3 w-3 transition-transform ${
                 expanded ? "rotate-180" : ""
@@ -174,24 +180,27 @@ function DeletedRow({
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500">
-                  Snapshot pesanan
+                  {tr(locale, "Snapshot pesanan", "Order snapshot")}
                 </p>
                 <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2.5">
-                  <DetailItem label="Kontak" value={order.contact} />
-                  <DetailItem label="Spesifikasi" value={order.variant ?? ""} />
-                  <DetailItem label="Ukuran" value={order.size ?? ""} />
-                  <DetailItem label="Warna" value={order.color ?? ""} />
+                  <DetailItem label={tr(locale, "Kontak", "Contact")} value={order.contact} />
                   <DetailItem
-                    label="Alamat pengiriman"
+                    label={tr(locale, "Spesifikasi", "Specification")}
+                    value={order.variant ?? ""}
+                  />
+                  <DetailItem label={tr(locale, "Ukuran", "Size")} value={order.size ?? ""} />
+                  <DetailItem label={tr(locale, "Warna", "Color")} value={order.color ?? ""} />
+                  <DetailItem
+                    label={tr(locale, "Alamat pengiriman", "Shipping address")}
                     value={order.shippingAddress}
                   />
-                  <DetailItem label="Catatan" value={order.notes ?? ""} />
+                  <DetailItem label={tr(locale, "Catatan", "Notes")} value={order.notes ?? ""} />
                   <DetailItem
-                    label="DP / terbayar"
+                    label={tr(locale, "DP / terbayar", "DP / paid")}
                     value={formatCurrency(paid)}
                   />
                   <DetailItem
-                    label="Sisa pelunasan"
+                    label={tr(locale, "Sisa pelunasan", "Remaining balance")}
                     value={formatCurrency(remaining)}
                   />
                 </dl>
@@ -199,7 +208,7 @@ function DeletedRow({
 
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500">
-                  Riwayat status terakhir
+                  {tr(locale, "Riwayat status terakhir", "Latest status history")}
                 </p>
                 {history.length > 0 ? (
                   <ol className="mt-2 space-y-1.5">
@@ -211,9 +220,9 @@ function DeletedRow({
                         <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-300 dark:bg-zinc-600" />
                         <div className="min-w-0">
                           <p className="font-semibold text-zinc-700 dark:text-zinc-300">
-                            {entry.status}
+                            {statusLabel(entry.status, locale)}
                             <span className="ml-1.5 font-normal text-zinc-400 dark:text-zinc-500">
-                              {formatShortDate(entry.at)} {formatTime(entry.at)}
+                              {formatShortDate(entry.at, locale)} {formatTime(entry.at, locale)}
                             </span>
                           </p>
                           {entry.note && (
@@ -227,7 +236,11 @@ function DeletedRow({
                   </ol>
                 ) : (
                   <p className="mt-2 text-[10px] text-zinc-400 dark:text-zinc-500">
-                    Tidak ada riwayat status tersimpan.
+                    {tr(
+                      locale,
+                      "Tidak ada riwayat status tersimpan.",
+                      "No status history recorded.",
+                    )}
                   </p>
                 )}
               </div>
@@ -245,6 +258,7 @@ export function DeletedHistoryView() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -274,10 +288,10 @@ export function DeletedHistoryView() {
       totalValue,
       totalPaid,
       latest: latest
-        ? `${formatShortDate(latest.deletedAt)} ${formatTime(latest.deletedAt)}`
+        ? `${formatShortDate(latest.deletedAt, locale)} ${formatTime(latest.deletedAt, locale)}`
         : "—",
     };
-  }, [deletedOrders]);
+  }, [deletedOrders, locale]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
@@ -287,21 +301,29 @@ export function DeletedHistoryView() {
   );
 
   function handleClear() {
-    const confirmed = window.confirm(
-      tr(
-        locale,
-        "Bersihkan seluruh catatan pesanan yang dihapus? Tindakan ini hanya menghapus arsip lokal di browser ini dan tidak bisa dibatalkan.",
-        "Clear the entire deleted-order log? This only removes the local archive in this browser and cannot be undone.",
-      ),
-    );
-    if (!confirmed) return;
-    clearDeletedOrders();
-    setExpandedId(null);
-    setPage(0);
+    setConfirmClearOpen(true);
   }
 
   return (
     <div>
+      <ConfirmDialog
+        open={confirmClearOpen}
+        title={tr(locale, "Bersihkan arsip?", "Clear the archive?")}
+        message={tr(
+          locale,
+          "Bersihkan seluruh catatan pesanan yang dihapus? Tindakan ini hanya menghapus arsip lokal di browser ini dan tidak bisa dibatalkan.",
+          "Clear the entire deleted-order log? This only removes the local archive in this browser and cannot be undone.",
+        )}
+        confirmLabel={tr(locale, "Bersihkan", "Clear")}
+        destructive
+        onConfirm={() => {
+          clearDeletedOrders();
+          setExpandedId(null);
+          setPage(0);
+          setConfirmClearOpen(false);
+        }}
+        onCancel={() => setConfirmClearOpen(false)}
+      />
       <OrdersHubTabs />
 
       <Link
@@ -421,11 +443,15 @@ export function DeletedHistoryView() {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-0.5">
         <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
-          Menampilkan{" "}
+          {tr(locale, "Menampilkan", "Showing")}{" "}
           <span className="font-semibold text-zinc-600 dark:text-zinc-400">
             {filtered.length}
           </span>{" "}
-          dari {deletedOrders.length} pesanan dihapus
+          {tr(
+            locale,
+            `dari ${deletedOrders.length} pesanan dihapus`,
+            `of ${deletedOrders.length} deleted orders`,
+          )}
         </p>
         <Link
           href="/riwayat"
@@ -442,36 +468,40 @@ export function DeletedHistoryView() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[920px] border-collapse text-left">
                 <caption className="sr-only">
-                  Riwayat pesanan KriyaTrack yang sudah dihapus
+                  {tr(
+                    locale,
+                    "Riwayat pesanan KriyaTrack yang sudah dihapus",
+                    "KriyaTrack deleted order history",
+                  )}
                 </caption>
                 <thead>
                   <tr className="border-b border-zinc-100 bg-[#F4F0E8/70] text-[10px] uppercase tracking-[0.1em] text-zinc-500 dark:border-zinc-800 dark:bg-[#1d2833]/70 dark:text-zinc-400">
                     <th scope="col" className="px-3 py-2.5 font-semibold">
-                      Kode PO
+                      {tr(locale, "Kode PO", "PO Code")}
                     </th>
                     <th scope="col" className="px-3 py-2.5 font-semibold">
-                      Pelanggan
+                      {tr(locale, "Pelanggan", "Customer")}
                     </th>
                     <th scope="col" className="px-3 py-2.5 font-semibold">
-                      Produk
+                      {tr(locale, "Produk", "Product")}
                     </th>
                     <th scope="col" className="px-3 py-2.5 font-semibold">
-                      Status terakhir
+                      {tr(locale, "Status terakhir", "Last status")}
                     </th>
                     <th
                       scope="col"
                       className="px-3 py-2.5 text-right font-semibold"
                     >
-                      Total
+                      {tr(locale, "Total", "Total")}
                     </th>
                     <th scope="col" className="px-3 py-2.5 font-semibold">
-                      Dihapus pada
+                      {tr(locale, "Dihapus pada", "Deleted on")}
                     </th>
                     <th
                       scope="col"
                       className="px-3 py-2.5 text-right font-semibold"
                     >
-                      Aksi
+                      {tr(locale, "Aksi", "Action")}
                     </th>
                   </tr>
                 </thead>
@@ -500,7 +530,7 @@ export function DeletedHistoryView() {
               pageSize={PAGE_SIZE}
               total={filtered.length}
               onPageChange={setPage}
-              itemLabel="pesanan dihapus"
+              itemLabel={tr(locale, "pesanan dihapus", "deleted orders")}
             />
           </>
         ) : (

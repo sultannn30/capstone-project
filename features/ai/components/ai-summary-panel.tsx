@@ -17,6 +17,7 @@ import {
 } from "@/features/ai/lib/ai";
 import { openAssistant } from "@/features/ai/lib/ai-assistant";
 import { formatDateTime } from "@/shared/lib/format";
+import { tr, useLocale } from "@/shared/lib/i18n";
 import type { Order } from "@/shared/types";
 
 type AiSummaryPanelProps = {
@@ -36,6 +37,7 @@ function useIsClient(): boolean {
 }
 
 export function AiSummaryPanel({ orders, rangeKey }: AiSummaryPanelProps) {
+  const locale = useLocale();
   const isClient = useIsClient();
   const cacheKey = summaryCacheKey(rangeKey, orders);
   const [override, setOverride] = useState<{
@@ -69,11 +71,14 @@ export function AiSummaryPanel({ orders, rangeKey }: AiSummaryPanelProps) {
           </span>
           <div>
             <h2 className="text-sm font-semibold text-forest dark:text-zinc-100">
-              Ringkasan Analitik AI
+              {tr(locale, "Ringkasan Analitik AI", "AI Analytics Summary")}
             </h2>
             <p className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
-              Dihitung otomatis dari data dashboard aktif — tanpa perlu
-              menulis pertanyaan.
+              {tr(
+                locale,
+                "Dihitung otomatis dari data dashboard aktif — tanpa perlu menulis pertanyaan.",
+                "Calculated automatically from active dashboard data — no need to type a question.",
+              )}
             </p>
           </div>
         </div>
@@ -81,8 +86,8 @@ export function AiSummaryPanel({ orders, rangeKey }: AiSummaryPanelProps) {
           <button
             type="button"
             onClick={refresh}
-            aria-label="Refresh analisis"
-            title="Refresh analisis"
+            aria-label={tr(locale, "Refresh analisis", "Refresh analysis")}
+            title={tr(locale, "Refresh analisis", "Refresh analysis")}
             className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-forest-olive/25 bg-white px-2.5 text-[10px] font-semibold text-forest-olive transition hover:bg-white/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-olive/40 dark:border-zinc-700 dark:bg-[#18212b] dark:text-[#a8c0d4] dark:hover:bg-[#1d2833]"
           >
             <RefreshIcon className="h-3.5 w-3.5" />
@@ -94,7 +99,7 @@ export function AiSummaryPanel({ orders, rangeKey }: AiSummaryPanelProps) {
             className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-forest-olive px-3 text-[10px] font-semibold text-white transition hover:bg-forest-olive/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-olive/40"
           >
             <ChatIcon className="h-3.5 w-3.5" />
-            Perdalam di chat
+            {tr(locale, "Perdalam di chat", "Dive deeper in chat")}
           </button>
         </div>
       </div>
@@ -117,8 +122,11 @@ export function AiSummaryPanel({ orders, rangeKey }: AiSummaryPanelProps) {
             ))}
           </ul>
           <p className="mt-3 text-[10px] text-zinc-500 dark:text-zinc-400">
-            Terakhir diperbarui {formatDateTime(summary.generatedAt)} WIB •
-            Cache lokal aktif: tidak memanggil API berulang saat berpindah menu.
+            {tr(
+              locale,
+              `Terakhir diperbarui ${formatDateTime(summary.generatedAt, locale)} WIB • Cache lokal aktif: tidak memanggil API berulang saat berpindah menu.`,
+              `Last updated ${formatDateTime(summary.generatedAt, locale)} WIB • Local cache active: no repeated API calls when switching pages.`,
+            )}
           </p>
         </>
       ) : (

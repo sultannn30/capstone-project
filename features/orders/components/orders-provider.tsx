@@ -44,6 +44,7 @@ import {
   orderTotal,
 } from "@/features/orders/lib/orders";
 import { getSessionIdentity } from "@/features/auth/lib/session";
+import { tr, useLocale } from "@/shared/lib/i18n";
 import type {
   CreateOrderInput,
   Order,
@@ -98,6 +99,7 @@ async function withFreshHistory(order: Order): Promise<Order> {
 }
 
 export function OrdersProvider({ children }: { children: ReactNode }) {
+  const locale = useLocale();
   const orders = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const deletedOrders = useSyncExternalStore(
     subscribeDeletedOrders,
@@ -180,18 +182,27 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
           ok: false,
           message: errorMessage(
             error,
-            "Tidak dapat terhubung ke server. Coba lagi.",
+            tr(
+              locale,
+              "Tidak dapat terhubung ke server. Coba lagi.",
+              "Unable to connect to the server. Please try again.",
+            ),
           ),
         };
       }
     },
-    [],
+    [locale],
   );
 
   const markPaid = useCallback(
     async (id: string): Promise<SimpleResult> => {
       const order = orders.find((item) => item.id === id);
-      if (!order) return { ok: false, message: "Pesanan tidak ditemukan." };
+      if (!order) {
+        return {
+          ok: false,
+          message: tr(locale, "Pesanan tidak ditemukan.", "Order not found."),
+        };
+      }
 
       const remaining = remainingBalance(order);
       if (remaining <= 0) return { ok: true };
@@ -210,30 +221,47 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
           ok: false,
           message: errorMessage(
             error,
-            "Pelunasan gagal dicatat. Periksa koneksi lalu coba lagi.",
+            tr(
+              locale,
+              "Pelunasan gagal dicatat. Periksa koneksi lalu coba lagi.",
+              "Failed to record payment. Check your connection and try again.",
+            ),
           ),
         };
       }
     },
-    [orders],
+    [orders, locale],
   );
 
   const recordDp = useCallback(
     async (id: string, amount: number): Promise<RecordDpResult> => {
       const order = orders.find((item) => item.id === id);
-      if (!order) return { ok: false, message: "Pesanan tidak ditemukan." };
+      if (!order) {
+        return {
+          ok: false,
+          message: tr(locale, "Pesanan tidak ditemukan.", "Order not found."),
+        };
+      }
 
       const total = orderTotal(order);
       if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount < 0) {
         return {
           ok: false,
-          message: "Nominal DP harus bilangan bulat dan tidak boleh negatif.",
+          message: tr(
+            locale,
+            "Nominal DP harus bilangan bulat dan tidak boleh negatif.",
+            "DP amount must be a whole number and cannot be negative.",
+          ),
         };
       }
       if (amount > total) {
         return {
           ok: false,
-          message: "Nominal DP tidak boleh melebihi total harga pesanan.",
+          message: tr(
+            locale,
+            "Nominal DP tidak boleh melebihi total harga pesanan.",
+            "DP amount cannot exceed the order total.",
+          ),
         };
       }
 
@@ -242,8 +270,11 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       if (delta < 0) {
         return {
           ok: false,
-          message:
+          message: tr(
+            locale,
             "Nominal DP tidak dapat diturunkan dari pembayaran yang sudah tercatat.",
+            "DP amount cannot be lower than the payment already recorded.",
+          ),
         };
       }
       if (delta === 0) return { ok: true, dp: amount };
@@ -262,33 +293,47 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
           ok: false,
           message: errorMessage(
             error,
-            "Nominal DP gagal disimpan. Periksa koneksi lalu coba lagi.",
+            tr(
+              locale,
+              "Nominal DP gagal disimpan. Periksa koneksi lalu coba lagi.",
+              "Failed to save DP amount. Check your connection and try again.",
+            ),
           ),
         };
       }
     },
-    [orders],
+    [orders, locale],
   );
 
   const advanceStatus = useCallback(
     async (id: string): Promise<AdvanceResult> => {
       const order = orders.find((item) => item.id === id);
       if (!order) {
-        return { ok: false, message: "Pesanan tidak ditemukan." };
+        return {
+          ok: false,
+          message: tr(locale, "Pesanan tidak ditemukan.", "Order not found."),
+        };
       }
 
       const next = nextStatus(order.status);
       if (!next) {
         return {
           ok: false,
-          message: "Pesanan sudah berada pada status terakhir.",
+          message: tr(
+            locale,
+            "Pesanan sudah berada pada status terakhir.",
+            "Order is already at the final status.",
+          ),
         };
       }
       if (next === "Siap Kirim" && remainingBalance(order) > 0) {
         return {
           ok: false,
-          message:
+          message: tr(
+            locale,
             "Status Siap Kirim terkunci. Catat pelunasan terlebih dahulu sampai sisa pembayaran Rp 0.",
+            "Ready to Ship status is locked. Record the balance payment first until the remaining balance is Rp 0.",
+          ),
         };
       }
 
@@ -306,12 +351,16 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
           ok: false,
           message: errorMessage(
             error,
-            "Status gagal diperbarui. Periksa koneksi lalu coba lagi.",
+            tr(
+              locale,
+              "Status gagal diperbarui. Periksa koneksi lalu coba lagi.",
+              "Failed to update status. Check your connection and try again.",
+            ),
           ),
         };
       }
     },
-    [orders],
+    [orders, locale],
   );
 
   const deleteOrder = useCallback(
@@ -332,7 +381,11 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
             message:
               error instanceof BeApiError
                 ? error.message
-                : "Tidak dapat terhubung ke server. Coba lagi.",
+                : tr(
+                    locale,
+                    "Tidak dapat terhubung ke server. Coba lagi.",
+                    "Unable to connect to the server. Please try again.",
+                  ),
           };
         }
       }
@@ -343,9 +396,12 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       }
       return removed
         ? { ok: true }
-        : { ok: false, message: "Pesanan tidak ditemukan." };
+        : {
+            ok: false,
+            message: tr(locale, "Pesanan tidak ditemukan.", "Order not found."),
+          };
     },
-    [orders],
+    [orders, locale],
   );
 
   const clearDeletedOrders = useCallback(() => {
@@ -363,12 +419,16 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
           ok: false,
           message: errorMessage(
             error,
-            "Tidak dapat terhubung ke server. Coba lagi.",
+            tr(
+              locale,
+              "Tidak dapat terhubung ke server. Coba lagi.",
+              "Unable to connect to the server. Please try again.",
+            ),
           ),
         };
       }
     },
-    [],
+    [locale],
   );
 
   const value = useMemo(
@@ -406,9 +466,16 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
 }
 
 export function useOrders() {
+  const locale = useLocale();
   const context = useContext(OrdersContext);
   if (!context) {
-    throw new Error("useOrders harus dipakai di dalam OrdersProvider.");
+    throw new Error(
+      tr(
+        locale,
+        "useOrders harus dipakai di dalam OrdersProvider.",
+        "useOrders must be used inside OrdersProvider.",
+      ),
+    );
   }
   return context;
 }

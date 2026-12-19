@@ -9,30 +9,25 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
  * POST, PATCH, DELETE: butuh sesi pemilik yang valid.
  */
 export async function GET(request: NextRequest) {
-  // Jika ada query slug, cek apakah ini request publik dari form (/form?batch=slug)
-  // atau admin dari /batch. Kita cek pola URL: jika path tanpa /api/batches prefix
-  // maka ini adalah publik, sebaliknya admin.
-  const url = request.nextUrl.clone();
-  url.pathname = url.pathname.replace("/api/batches", "");
-
-  // Coba forward ke BE: publik ke /api/v1/public/batches, admin ke /api/v1/batches
+  // Forward ke BE: publik ke /api/v1/public/batches, admin ke /api/v1/batches.
   const base = process.env.KRIYATRACK_API_BASE_URL || "";
   const key = process.env.KRIYATRACK_API_KEY || "";
 
-  // Jika ada session valid, ini kemungkinan admin; lewatkan ke /api/v1/batches
-  // Jika tidak ada session, coba publik lewat /api/v1/public/batches
+  // Jika ada session valid, ini admin; jika tidak, layani sebagai publik.
   const session = isValidSession(request.cookies);
-  const target = session ? `/api/v1/batches${request.nextUrl.pathname}` : `/api/v1/public/batches${request.nextUrl.pathname}`;
+  const search = request.nextUrl.search;
+  const target = session
+    ? `/api/v1/batches${search}`
+    : `/api/v1/public/batches${search}`;
 
   try {
     const beRes = await fetch(base + target, {
-      method: request.method,
+      method: "GET",
       headers: {
         "Content-Type": "application/json",
         ...(key ? { "X-API-Key": key } : {}),
         ...(session ? { Authorization: `Bearer ${session}` } : {}),
       },
-      body: request.method !== "GET" && request.method !== "HEAD" ? await request.text() : undefined,
       cache: "no-store",
     });
 

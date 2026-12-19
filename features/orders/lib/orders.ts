@@ -2,6 +2,7 @@ import type { Order, OrderStatus } from "@/shared/types";
 import { COMPLETED_STATUS, ORDER_STATUSES } from "@/shared/types";
 
 export const SESSION_LABEL = "Sesi Open PO • Desember 2026";
+export const SESSION_LABEL_EN = "Open PO Session • December 2026";
 
 export function orderTotal(order: Pick<Order, "quantity" | "unitPrice">) {
   return order.quantity * order.unitPrice;

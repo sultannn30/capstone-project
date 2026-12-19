@@ -1,6 +1,7 @@
 "use client";
 
 import { formatCurrency, formatNumber } from "@/shared/lib/format";
+import { tr, useLocale } from "@/shared/lib/i18n";
 import type { TrendMode } from "@/features/ai/lib/ai";
 
 type TrendChartProps = {
@@ -18,10 +19,11 @@ function formatValue(value: number, mode: TrendMode): string {
 }
 
 export function TrendChart({ labels, values, mode }: TrendChartProps) {
+  const locale = useLocale();
   if (values.length === 0) {
     return (
       <div className="flex h-56 items-center justify-center rounded-xl border border-dashed border-zinc-200 text-[11px] text-zinc-400 dark:border-zinc-700 dark:text-zinc-500">
-        Belum ada data untuk grafik tren.
+        {tr(locale, "Belum ada data untuk grafik tren.", "No data for the trend chart yet.")}
       </div>
     );
   }
@@ -54,7 +56,7 @@ export function TrendChart({ labels, values, mode }: TrendChartProps) {
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       className="w-full"
       role="img"
-      aria-label="Grafik tren penjualan"
+      aria-label={tr(locale, "Grafik tren penjualan", "Sales trend chart")}
     >
       {[0, 0.5, 1].map((fraction) => {
         const y =

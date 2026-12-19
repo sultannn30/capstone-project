@@ -10,11 +10,13 @@ import {
 } from "@/features/alerts/lib/alerts";
 import { ChevronRightIcon, AlertIcon, BellIcon, CheckIcon } from "@/shared/components/icons";
 import { useOrders } from "@/features/orders/components/orders-provider";
+import { tr, useLocale } from "@/shared/lib/i18n";
 
 const SEVERITY_META: Record<
   AlertSeverity,
   {
     label: string;
+    labelEn: string;
     card: string;
     iconBox: string;
     iconColor: string;
@@ -23,6 +25,7 @@ const SEVERITY_META: Record<
 > = {
   critical: {
     label: "Kritis",
+    labelEn: "Critical",
     card: "border-red-200 dark:border-red-900/50 bg-red-50/60",
     iconBox: "bg-red-100",
     iconColor: "text-red-600 dark:text-red-400",
@@ -30,6 +33,7 @@ const SEVERITY_META: Record<
   },
   warning: {
     label: "Peringatan",
+    labelEn: "Warning",
     card: "border-amber-200 dark:border-amber-900/50 bg-amber-50/60",
     iconBox: "bg-amber-100",
     iconColor: "text-amber-600",
@@ -37,6 +41,7 @@ const SEVERITY_META: Record<
   },
   info: {
     label: "Info",
+    labelEn: "Info",
     card: "border-sky-200 dark:border-sky-900/50 bg-sky-50/50",
     iconBox: "bg-sky-100",
     iconColor: "text-sky-600 dark:text-sky-400",
@@ -45,6 +50,7 @@ const SEVERITY_META: Record<
 };
 
 function AlertCard({ alert }: { alert: OrderAlert }) {
+  const locale = useLocale();
   const meta = SEVERITY_META[alert.severity];
 
   return (
@@ -68,7 +74,7 @@ function AlertCard({ alert }: { alert: OrderAlert }) {
             <span
               className={`rounded-full px-1.5 py-0.5 text-[9px] font-semibold ring-1 ring-inset ${meta.badge}`}
             >
-              {meta.label}
+              {tr(locale, meta.label, meta.labelEn)}
             </span>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -84,7 +90,9 @@ function AlertCard({ alert }: { alert: OrderAlert }) {
         href={alert.actionHref}
         className="inline-flex h-8 shrink-0 items-center justify-center gap-1 self-start rounded-lg border border-white bg-white dark:bg-[#18212b] px-2.5 text-[10px] font-semibold text-forest dark:text-zinc-100 shadow-sm transition hover:border-forest/30 dark:hover:border-zinc-500 sm:self-center"
       >
-        {alert.actionLabel}
+        {alert.actionLabel === "Buka pesanan"
+          ? tr(locale, "Buka pesanan", "Open order")
+          : alert.actionLabel}
         <ChevronRightIcon className="h-3 w-3" />
       </Link>
     </li>
@@ -125,6 +133,7 @@ function SeverityCard({
 }
 
 export function AlertCenterView() {
+  const locale = useLocale();
   const { orders } = useOrders();
 
   const alerts = useMemo(() => buildOrderAlerts(orders), [orders]);
@@ -134,40 +143,43 @@ export function AlertCenterView() {
     <div>
       <div>
         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-          Menu Alert
+          {tr(locale, "Menu Alert", "Alerts Menu")}
         </p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-forest dark:text-zinc-100 sm:text-[28px]">
-          Pusat Peringatan
+          {tr(locale, "Pusat Peringatan", "Alert Center")}
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-zinc-500 dark:text-zinc-400">
-          Peringatan dihitung otomatis dari umur pesanan dan sisa pembayaran.
-          Alert akan hilang sendiri setelah pesanan diperbarui atau dilunasi.
+          {tr(
+            locale,
+            "Peringatan dihitung otomatis dari umur pesanan dan sisa pembayaran. Alert akan hilang sendiri setelah pesanan diperbarui atau dilunasi.",
+            "Alerts are calculated automatically from order age and remaining balance. Alerts disappear on their own once the order is updated or paid off.",
+          )}
         </p>
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <SeverityCard
-          label="Total alert"
+          label={tr(locale, "Total alert", "Total alerts")}
           value={alerts.length}
-          hint="Perlu perhatian saat ini"
+          hint={tr(locale, "Perlu perhatian saat ini", "Need attention right now")}
           tone="neutral"
         />
         <SeverityCard
-          label="Kritis"
+          label={tr(locale, "Kritis", "Critical")}
           value={counts.critical}
-          hint="Tahan pengiriman"
+          hint={tr(locale, "Tahan pengiriman", "Hold shipment")}
           tone="critical"
         />
         <SeverityCard
-          label="Peringatan"
+          label={tr(locale, "Peringatan", "Warning")}
           value={counts.warning}
-          hint="Pesanan menua"
+          hint={tr(locale, "Pesanan menua", "Aging orders")}
           tone="warning"
         />
         <SeverityCard
-          label="Info"
+          label={tr(locale, "Info", "Info")}
           value={counts.info}
-          hint="Menunggu tindakan"
+          hint={tr(locale, "Menunggu tindakan", "Awaiting action")}
           tone="info"
         />
       </div>
@@ -175,10 +187,10 @@ export function AlertCenterView() {
       <div className="mt-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18212b] shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 dark:border-zinc-800 px-4 py-3">
           <h2 className="text-xs font-semibold text-forest dark:text-zinc-100">
-            Daftar peringatan ({alerts.length})
+            {tr(locale, `Daftar peringatan (${alerts.length})`, `Alert list (${alerts.length})`)}
           </h2>
           <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
-            Diurutkan dari yang paling mendesak
+            {tr(locale, "Diurutkan dari yang paling mendesak", "Sorted by most urgent")}
           </span>
         </div>
 
@@ -194,17 +206,20 @@ export function AlertCenterView() {
               <CheckIcon className="h-5 w-5" />
             </span>
             <p className="mt-4 text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-              Tidak ada peringatan
+              {tr(locale, "Tidak ada peringatan", "No alerts")}
             </p>
             <p className="mt-1 max-w-sm text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-              Semua pesanan aktif masih dalam batas wajar. Alert otomatis muncul
-              bila ada pesanan menua atau pembayaran belum tuntas.
+              {tr(
+                locale,
+                "Semua pesanan aktif masih dalam batas wajar. Alert otomatis muncul bila ada pesanan menua atau pembayaran belum tuntas.",
+                "All active orders are still within normal limits. Alerts appear automatically when an order ages or a payment is not yet complete.",
+              )}
             </p>
             <Link
               href="/pesanan"
               className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-xs font-semibold text-white transition hover:bg-forest-700 dark:hover:bg-[#4a6580]"
             >
-              Kembali ke Pesanan PO
+              {tr(locale, "Kembali ke Pesanan PO", "Back to PO Orders")}
             </Link>
           </div>
         )}
@@ -212,21 +227,32 @@ export function AlertCenterView() {
 
       <section className="mt-4 rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-white/60 p-4">
         <h2 className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
-          Aturan alert yang dipakai
+          {tr(locale, "Aturan alert yang dipakai", "Alert rules applied")}
         </h2>
         <ul className="mt-2 space-y-1.5 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">
           <li>
-            • <strong className="text-zinc-700 dark:text-zinc-300">Kritis:</strong> status Siap
-            Kirim tetapi sisa pembayaran masih ada.
+            • <strong className="text-zinc-700 dark:text-zinc-300">{tr(locale, "Kritis:", "Critical:")}</strong>{" "}
+            {tr(
+              locale,
+              "status Siap Kirim tetapi sisa pembayaran masih ada.",
+              "status is Ready to Ship but there is still an outstanding balance.",
+            )}
           </li>
           <li>
-            • <strong className="text-zinc-700 dark:text-zinc-300">Peringatan:</strong> belum lunas
-            lebih dari 3 hari, DP diam lebih dari 2 hari, produksi lebih dari 7
-            hari, atau menunggu pelunasan lebih dari 3 hari.
+            • <strong className="text-zinc-700 dark:text-zinc-300">{tr(locale, "Peringatan:", "Warning:")}</strong>{" "}
+            {tr(
+              locale,
+              "belum lunas lebih dari 3 hari, DP diam lebih dari 2 hari, produksi lebih dari 7 hari, atau menunggu pelunasan lebih dari 3 hari.",
+              "unpaid for more than 3 days, DP unchanged for more than 2 days, in production for more than 7 days, or awaiting final payment for more than 3 days.",
+            )}
           </li>
           <li>
-            • <strong className="text-zinc-700 dark:text-zinc-300">Info:</strong> pesanan sudah
-            lunas dan siap dikirim.
+            • <strong className="text-zinc-700 dark:text-zinc-300">{tr(locale, "Info:", "Info:")}</strong>{" "}
+            {tr(
+              locale,
+              "pesanan sudah lunas dan siap dikirim.",
+              "the order is fully paid and ready to ship.",
+            )}
           </li>
         </ul>
       </section>
