@@ -426,6 +426,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   function handleLogout() {
     endSession();
     router.replace("/login");
+    router.refresh();
   }
 
   return (

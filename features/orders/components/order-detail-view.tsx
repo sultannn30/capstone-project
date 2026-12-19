@@ -87,6 +87,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   const [confirmDialog, setConfirmDialog] = useState<{
     title: string;
     message: string;
+    confirmLabel?: string;
+    destructive?: boolean;
     action: () => void;
   } | null>(null);
 
@@ -205,6 +207,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
     setConfirmDialog({
       title: tr(locale, "Hapus pesanan ini?", "Delete this order?"),
       message: tr(locale, "Tindakan ini tidak bisa dibatalkan.", "This action cannot be undone."),
+      confirmLabel: tr(locale, "Hapus", "Delete"),
+      destructive: true,
       action: () => {
         void (async () => {
           setDeleting(true);
@@ -228,8 +232,18 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   async function handleMarkPaid() {
     if (!order || actionBusy) return;
     setConfirmDialog({
-      title: tr(locale, `Catat pelunasan sebesar ${formatCurrency(remaining)} untuk pesanan ini? Tindakan ini akan menandai pembayaran lunas.`, `Record a final payment of ${formatCurrency(remaining)} for this order? This will mark the order as fully paid.`),
-      message: tr(locale, `Tindakan ini akan menandai pembayaran lunas.`, `This will mark the order as fully paid.`),
+      title: tr(
+        locale,
+        `Catat pelunasan sebesar ${formatCurrency(remaining)}?`,
+        `Record final payment of ${formatCurrency(remaining)}?`,
+      ),
+      message: tr(
+        locale,
+        "Tindakan ini akan menandai pembayaran lunas dan membuka status Siap Kirim.",
+        "This will mark the order as fully paid and unlock the Ready to Ship status.",
+      ),
+      confirmLabel: tr(locale, "Catat Pelunasan", "Record Payment"),
+      destructive: false,
       action: () => {
         void (async () => {
           setActionBusy("paid");
@@ -259,8 +273,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         open={Boolean(confirmDialog)}
         title={confirmDialog?.title ?? ""}
         message={confirmDialog?.message ?? ""}
-        confirmLabel={confirmDialog ? tr(locale, "Hapus", "Delete") : undefined}
-        destructive
+        confirmLabel={confirmDialog?.confirmLabel}
+        destructive={confirmDialog?.destructive ?? true}
         onConfirm={() => {
           if (confirmDialog) confirmDialog.action();
           setConfirmDialog(null);

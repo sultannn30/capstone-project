@@ -31,14 +31,6 @@ import {
 import { useOrders } from "@/features/orders/components/orders-provider";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 
-type BatchListResponse =
-  | { ok: true; batches: OrderBatch[] }
-  | { ok: false; message: string };
-
-type BatchMutationResponse =
-  | { ok: true; batch: OrderBatch }
-  | { ok: false; message: string; errors?: Record<string, string> };
-
 type Flash = { type: "success" | "error"; message: string };
 
 /* ----- DATA STATIS ( Lokal ) ----- */
@@ -264,7 +256,6 @@ export function BatchManager() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [flash, setFlash] = useState<Flash | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
   const [confirmRequest, setConfirmRequest] = useState<{
     title: string;
     message: string;
@@ -273,16 +264,23 @@ export function BatchManager() {
 
   // Load batch dari localStorage (local-only, tidak pakai API)
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(BATCH_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed)) {
-        setBatches(parsed as OrderBatch[]);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        const raw = localStorage.getItem(BATCH_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          setBatches(parsed as OrderBatch[]);
+        }
+      } catch {
+        // Abaikan jika data local rusak, pakai default LOCAL_BATCHES
       }
-    } catch {
-      // Abaikan jika data local rusak, pakai default LOCAL_BATCHES
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Simpan batch ke localStorage setiap ada perubahan
@@ -753,9 +751,8 @@ export function BatchManager() {
           <button
             type="button"
             onClick={() => {
-              setLoading(true);
+              setLoading(false);
               setLoadError(null);
-              setReloadToken((token) => token + 1);
             }}
             className="mt-3 inline-flex h-9 items-center justify-center rounded-lg bg-forest dark:bg-[#3d566b] px-3.5 text-[11px] font-semibold text-white"
           >

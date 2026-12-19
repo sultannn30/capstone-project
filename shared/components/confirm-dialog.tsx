@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { CloseIcon, TrashIcon } from "@/shared/components/icons";
+import { CheckIcon, CloseIcon, TrashIcon } from "@/shared/components/icons";
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -46,18 +46,28 @@ export function ConfirmDialog({
       onClick={onCancel}
     >
       <div
-        className="relative w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-5 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.5)] dark:border-zinc-800 dark:bg-[#18212b]"
+        className="relative w-full max-w-sm rounded-2xl border border-[#263A50]/12 bg-white p-5 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#131c26]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <span className="text-terracotta">
-            <TrashIcon className="h-5 w-5" />
+          <span
+            className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+              destructive
+                ? "bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400"
+                : "bg-cream text-forest dark:bg-[#243241] dark:text-terracotta"
+            }`}
+          >
+            {destructive ? (
+              <TrashIcon className="h-4.5 w-4.5" />
+            ) : (
+              <CheckIcon className="h-4.5 w-4.5" />
+            )}
           </span>
           <button
             type="button"
             onClick={onCancel}
             aria-label="Close"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 transition hover:bg-cream/60 hover:text-forest dark:hover:bg-zinc-800 dark:hover:text-white"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 transition hover:bg-cream/60 hover:text-forest dark:hover:bg-white/10 dark:hover:text-white"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
@@ -72,15 +82,17 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex h-9 items-center justify-center rounded-full border border-zinc-200 px-4 text-[11px] font-semibold text-zinc-600 transition hover:bg-cream/60 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-[#243241]/60"
+            className="inline-flex h-9 items-center justify-center rounded-full border border-[#263A50]/15 px-4 text-[11px] font-semibold text-zinc-600 transition hover:bg-cream/60 dark:border-white/15 dark:text-zinc-300 dark:hover:bg-white/10"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`inline-flex h-9 items-center justify-center rounded-full px-4 text-[11px] font-semibold text-white transition ${
-              destructive ? "bg-red-600 hover:bg-red-700" : "bg-forest hover:bg-forest-700"
+            className={`inline-flex h-9 items-center justify-center rounded-full px-4 text-[11px] font-semibold transition ${
+              destructive
+                ? "bg-red-600 text-white hover:bg-red-700"
+                : "bg-forest text-white hover:bg-forest-700 dark:bg-terracotta dark:text-[#131c26] dark:hover:bg-terracotta/90"
             }`}
           >
             {confirmLabel}

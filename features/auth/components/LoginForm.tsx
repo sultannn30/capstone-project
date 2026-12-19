@@ -91,7 +91,11 @@ export function LoginForm() {
     return () => {
       if (redirectTimerRef.current !== null) {
         window.clearTimeout(redirectTimerRef.current);
+        redirectTimerRef.current = null;
       }
+      setIsLoading(false);
+      setFeedback(null);
+      setPassword("");
     };
   }, []);
 
@@ -159,6 +163,7 @@ export function LoginForm() {
       });
       redirectTimerRef.current = window.setTimeout(() => {
         router.replace("/dashboard");
+        router.refresh();
       }, 550);
     } catch {
       setFeedback({
