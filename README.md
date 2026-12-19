@@ -16,7 +16,7 @@ Browser tidak pernah memanggil backend secara langsung. Semua permintaan lewat r
 | Ringkasan & analitik dashboard | Dihitung di klien dari daftar pesanan backend |
 | Prediksi & analitik lanjutan (`/prediksi`) | Embed dashboard Streamlit (tema mengikuti mode terang/gelap) |
 | Asisten AI | Backend `/api/v1/ai/chat`; nama model dibaca dari `/api/v1/health` |
-| Definisi batch/pertanyaan form (`/batch`) | **Sementara di `.data/batches.json` (filesystem server)** — backend produksi belum menyediakan `/api/v1/batches` |
+| Definisi batch/pertanyaan form (`/batch`) | UI `/batch` menyimpan konfigurasi lokal di `localStorage` (`kriyatrack.batches.local.v1`), sementara route `/api/batches*` meneruskan ke backend `/api/v1/batches` & `/api/v1/public/batches` |
 | Arsip pesanan yang dihapus (`/riwayat/dihapus`) | `localStorage` browser ini saja (backend menghapus permanen) |
 | Preferensi UI & cache | `localStorage`: tema, sidebar, bahasa, identitas sesi, cache pesanan, cache ringkasan AI, riwayat chat AI |
 
@@ -73,7 +73,7 @@ Opsi **Ingat saya** menyimpan sesi hingga 30 hari; tanpa opsi tersebut cookie se
 | `POST /api/auth/logout` | Revoke token di backend (best-effort) dan menghapus semua cookie sesi |
 | `GET/POST/PATCH/PUT/DELETE /api/backend/[...path]` | Proxy ke backend; hanya untuk sesi valid; menyuntik `X-API-Key`, meneruskan Bearer, auto-refresh token |
 | `POST /api/submissions` | Publik. Validasi isi & harga di server lalu meneruskan pesanan ke backend; mengembalikan error backend bila gagal |
-| `GET/POST /api/batches`, `GET/PATCH/DELETE /api/batches/[id]` | CRUD definisi batch (sementara memakai `.data/batches.json`; publik hanya melihat batch `open`) |
+| `GET/POST /api/batches`, `GET/PATCH/DELETE /api/batches/[id]` | CRUD definisi batch yang diteruskan ke backend `/api/v1/batches` (publik ke `/api/v1/public/batches`) |
 
 ## Perilaku penting
 
@@ -105,7 +105,7 @@ app/
   api/
     auth/               # login & logout (token HttpOnly)
     backend/            # proxy ber-API key ke backend
-    batches/            # CRUD batch (penyimpanan sementara di server)
+    batches/            # CRUD batch → backend /api/v1/batches
     submissions/        # penerimaan form publik → backend orders
   form/                 # form publik (tanpa login)
   login/                # halaman login
@@ -126,14 +126,14 @@ npm run typecheck  # pemeriksaan TypeScript tanpa emit
 
 ## Deployment
 
-Deploy ke Vercel dengan environment variable server-side:
+Deploy ke Vercel (`https://kriyatrack.vercel.app`) dengan environment variable server-side:
 
 - `KRIYATRACK_API_BASE_URL` — base URL backend Railway
 - `KRIYATRACK_API_KEY` — API key backend (jangan pakai prefix `NEXT_PUBLIC_`)
 
 ## Keterbatasan yang diketahui
 
-- **Persistensi batch belum di backend.** Backend produksi belum memiliki `/api/v1/batches` (masih 404), sehingga definisi batch masih ditulis ke `.data/batches.json`. Di Vercel filesystem tidak persisten, jadi batch bisa hilang saat instance berganti. Perbaikan tuntas: backend menambahkan tabel `batches` di Supabase + route `/api/v1/batches`, lalu `app/api/batches*` di FE dialihkan ke proxy backend dan file `.data/batches.json` dihapus.
+- **Persistensi batch di UI `/batch`** saat ini masih memakai `localStorage` (`kriyatrack.batches.local.v1`), sementara route API `/api/batches*` sudah diteruskan ke backend `/api/v1/batches`.
 - **Jawaban batch** saat ini disimpan di kolom `notes` pesanan (maks. 500 karakter). Setelah backend punya skema batch pada pesanan, jawaban bisa disimpan terstruktur.
 - **Arsip dihapus** hanya tersedia di browser yang menghapus dan dapat hilang bila data situs dibersihkan.
 - **Akun login** harus dibuat terlebih dahulu di Supabase Auth backend; tidak ada registrasi mandiri dari FE.
