@@ -85,6 +85,18 @@ export function formatNumber(value: number) {
   return new Intl.NumberFormat("id-ID").format(value);
 }
 
+/** Format string angka menjadi ribuan bertitik (contoh: "5000000" -> "5.000.000"). */
+export function formatGroupedDigits(value: string) {
+  const digits = value.replace(/\D/g, "");
+  if (!digits) return "";
+  return formatNumber(Number(digits));
+}
+
+/** Ambil hanya karakter digit dari input terformat. */
+export function stripNonDigits(value: string) {
+  return value.replace(/\D/g, "");
+}
+
 export function initials(name: string) {
   return name
     .trim()

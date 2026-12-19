@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AlertIcon, CloseIcon } from "@/shared/components/icons";
-import { formatCurrency } from "@/shared/lib/format";
+import { formatCurrency, formatGroupedDigits, stripNonDigits } from "@/shared/lib/format";
 import { tr, useLocale, type Locale } from "@/shared/lib/i18n";
 import type { Order } from "@/shared/types";
 import { useOrders } from "@/features/orders/components/orders-provider";
@@ -299,12 +299,10 @@ export function OrderEditModal({
             <Field id="edit-order-price" label={tr(locale, "Harga satuan (Rp)", "Unit price (Rp)")}>
               <input
                 id="edit-order-price"
-                type="number"
-                min={1}
-                step={500}
+                type="text"
                 inputMode="numeric"
-                value={unitPrice}
-                onChange={(event) => setUnitPrice(event.target.value)}
+                value={formatGroupedDigits(unitPrice)}
+                onChange={(event) => setUnitPrice(stripNonDigits(event.target.value))}
                 disabled={saving}
                 className={INPUT_CLASS}
               />

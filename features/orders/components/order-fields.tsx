@@ -11,6 +11,7 @@ import {
 import type { OrderItemValue } from "@/shared/types";
 import { PlusIcon, TrashIcon } from "@/shared/components/icons";
 import { tr, useLocale } from "@/shared/lib/i18n";
+import { formatGroupedDigits, stripNonDigits } from "@/shared/lib/format";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 
 const STANDARD_SIZES = ["All Size", "XS", "S", "M", "L", "XL", "XXL", "XXXL"] as const;
@@ -218,13 +219,11 @@ export function OrderItemCard({
           <Label htmlFor={id("unitPrice")}>{tr(locale, "Harga Satuan (Rp)", "Unit Price (Rp)")}</Label>
           <input
             id={id("unitPrice")}
-            type="number"
+            type="text"
             inputMode="numeric"
-            min={0}
-            step={1000}
-            value={item.unitPrice}
-            onChange={(event) => onChange("unitPrice", event.target.value)}
-            placeholder={tr(locale, "Contoh: 50000", "Example: 50000")}
+            value={formatGroupedDigits(item.unitPrice)}
+            onChange={(event) => onChange("unitPrice", stripNonDigits(event.target.value))}
+            placeholder={tr(locale, "Contoh: 50.000", "Example: 50.000")}
             aria-invalid={Boolean(error("unitPrice"))}
             aria-describedby={error("unitPrice") ? `${id("unitPrice")}-error` : undefined}
             className={inputClass(error("unitPrice"))}

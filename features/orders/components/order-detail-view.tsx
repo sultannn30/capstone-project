@@ -4,7 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { formatCurrency, formatDateTime, initials } from "@/shared/lib/format";
+import {
+  formatCurrency,
+  formatDateTime,
+  formatGroupedDigits,
+  initials,
+  stripNonDigits,
+} from "@/shared/lib/format";
 import { statusLabel, tr, useLocale } from "@/shared/lib/i18n";
 import {
   isFullyPaid,
@@ -643,14 +649,11 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                 <div className="mt-1.5 flex gap-2">
                   <input
                     id="dp-amount"
-                    type="number"
+                    type="text"
                     inputMode="numeric"
-                    min={0}
-                    max={total}
-                    step={500}
-                    value={dpValue}
-                    onChange={(event) => setDpInput(event.target.value)}
-                    placeholder={String(Math.round(total / 2))}
+                    value={formatGroupedDigits(dpValue)}
+                    onChange={(event) => setDpInput(stripNonDigits(event.target.value))}
+                    placeholder={formatGroupedDigits(String(Math.round(total / 2)))}
                     className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#18212b] px-2.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/10"
                   />
                   <button
