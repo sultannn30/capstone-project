@@ -41,6 +41,56 @@ type BatchMutationResponse =
 
 type Flash = { type: "success" | "error"; message: string };
 
+/* ----- DATA STATIS ( Lokal ) ----- */
+const BATCH_STORAGE_KEY = "kriyatrack.batches.local.v1";
+
+const LOCAL_BATCHES: OrderBatch[] = [
+  {
+    id: "batch-001",
+    title: "Batch Open PO Desember 2026",
+    slug: "open-po-desember",
+    description: "Batch produk utama akhir tahun",
+    status: "open" as BatchStatus,
+    deadline: "2026-12-31",
+    products: [
+      {
+        id: "prod-001",
+        name: "Bordir Kemeja",
+        price: 50000,
+        description: "Kemeja formal",
+        sizes: ["S", "M", "L", "XL"],
+        colors: ["Putih", "Hitam"],
+      },
+    ],
+    fields: [
+      { id: "field-001", label: "Nama Bordir", type: "text", required: true, placeholder: "Contoh: Budi", options: [] },
+    ],
+    createdAt: "2026-12-01",
+    updatedAt: "2026-12-01",
+  },
+  {
+    id: "batch-002",
+    title: "Batch Produksi Kasual",
+    slug: "produkasial",
+    description: "Produksi casual hari-hari",
+    status: "closed" as BatchStatus,
+    deadline: "2026-12-15",
+    products: [
+      {
+        id: "prod-002",
+        name: "Kaos Polos",
+        price: 35000,
+        description: "Kaos cotton",
+        sizes: ["M", "L"],
+        colors: ["Biru", "Putih"],
+      },
+    ],
+    fields: [],
+    createdAt: "2026-12-01",
+    updatedAt: "2026-12-01",
+  },
+];
+
 type ProductRow = {
   id: string;
   name: string;
@@ -204,8 +254,8 @@ function FieldLabel({ children }: { children: ReactNode }) {
 export function BatchManager() {
   const locale = useLocale();
   const { orders } = useOrders();
-  const [batches, setBatches] = useState<OrderBatch[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [batches, setBatches] = useState<OrderBatch[]>(LOCAL_BATCHES);
+  const [loading, setLoading] = useState(false); // sudah local, jadi false
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editor, setEditor] = useState<BatchFormState | null>(null);
   const [editorErrors, setEditorErrors] = useState<Record<string, string>>({});
@@ -221,52 +271,28 @@ export function BatchManager() {
     action: () => void;
   } | null>(null);
 
+  // Load batch dari localStorage (local-only, tidak pakai API)
   useEffect(() => {
-    let active = true;
+    try {
+      const raw = localStorage.getItem(BATCH_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) {
+        setBatches(parsed as OrderBatch[]);
+      }
+    } catch {
+      // Abaikan jika data local rusak, pakai default LOCAL_BATCHES
+    }
+  }, []);
 
-    fetch("/api/batches", { cache: "no-store" })
-      .then(async (response) => {
-        const data = (await response.json().catch(() => null)) as
-          | BatchListResponse
-          | null;
-
-        if (!active) return;
-
-        if (!response.ok || !data || !data.ok) {
-          setLoadError(
-            data && !data.ok
-              ? data.message
-              : tr(
-                  locale,
-                  "Daftar batch gagal dimuat.",
-                  "Failed to load batch list.",
-                ),
-          );
-          return;
-        }
-
-        setBatches(data.batches);
-        setLoadError(null);
-      })
-      .catch(() => {
-        if (active) {
-          setLoadError(
-            tr(
-              locale,
-              "Tidak dapat menghubungi server. Coba muat ulang.",
-              "Unable to reach the server. Try reloading.",
-            ),
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [reloadToken, locale]);
+  // Simpan batch ke localStorage setiap ada perubahan
+  useEffect(() => {
+    try {
+      localStorage.setItem(BATCH_STORAGE_KEY, JSON.stringify(batches));
+    } catch {
+      // Abaikan jika localStorage penuh/tidak tersedia
+    }
+  }, [batches]);
 
   useEffect(() => {
     if (!editor) return;
@@ -473,30 +499,29 @@ export function BatchManager() {
     };
 
     try {
-      const response = await fetch(
-        editor.id ? `/api/batches/${editor.id}` : "/api/batches",
-        {
-          method: editor.id ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
+      const now = new Date().toISOString();
+      const saved: OrderBatch = {
+        id: editor.id ?? makeId("batch"),
+        title: payload.title,
+        slug: payload.slug,
+        description: payload.description,
+        deadline: payload.deadline,
+        status: payload.status,
+        products: payload.products.map((p) => ({
+          id: p.id,
+          name: p.name,
+          price: p.price,
+          description: p.description,
+          sizes: p.sizes,
+          colors: p.colors,
+        })),
+        fields: payload.fields,
+        createdAt: editor.id
+          ? (batches.find((b) => b.id === editor.id)?.createdAt ?? now)
+          : now,
+        updatedAt: now,
+      };
 
-      const data = (await response.json().catch(() => null)) as
-        | BatchMutationResponse
-        | null;
-
-      if (!response.ok || !data || !data.ok) {
-        setEditorMessage(
-          data && !data.ok
-            ? data.message
-            : tr(locale, "Batch gagal disimpan.", "Failed to save batch."),
-        );
-        if (data && !data.ok && data.errors) setEditorErrors(data.errors);
-        return;
-      }
-
-      const saved = data.batch;
       setBatches((previous) => {
         const exists = previous.some((batch) => batch.id === saved.id);
         return exists
@@ -514,8 +539,8 @@ export function BatchManager() {
       setEditorMessage(
         tr(
           locale,
-          "Tidak dapat menghubungi server. Coba lagi.",
-          "Unable to reach the server. Please try again.",
+          "Batch gagal disimpan. Coba lagi.",
+          "Failed to save batch. Please try again.",
         ),
       );
     } finally {
@@ -528,29 +553,8 @@ export function BatchManager() {
     status: BatchStatus,
   ): Promise<void> {
     setBusyId(batch.id);
-
     try {
-      const response = await fetch(`/api/batches/${batch.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...batch, status }),
-      });
-      const data = (await response.json().catch(() => null)) as
-        | BatchMutationResponse
-        | null;
-
-      if (!response.ok || !data || !data.ok) {
-        setFlash({
-          type: "error",
-          message:
-            data && !data.ok
-              ? data.message
-              : tr(locale, "Status batch gagal diubah.", "Failed to change batch status."),
-        });
-        return;
-      }
-
-      const saved = data.batch;
+      const saved: OrderBatch = { ...batch, status, updatedAt: new Date().toISOString() };
       setBatches((previous) =>
         previous.map((item) => (item.id === saved.id ? saved : item)),
       );
@@ -561,11 +565,6 @@ export function BatchManager() {
           `Batch "${saved.title}" kini ${batchStatusLabel(saved.status, locale).toLowerCase()}.`,
           `Batch "${saved.title}" is now ${batchStatusLabel(saved.status, locale).toLowerCase()}.`,
         ),
-      });
-    } catch {
-      setFlash({
-        type: "error",
-        message: tr(locale, "Tidak dapat menghubungi server.", "Unable to reach the server."),
       });
     } finally {
       setBusyId(null);
@@ -592,38 +591,11 @@ export function BatchManager() {
 
   async function removeBatchNow(batch: OrderBatch): Promise<void> {
     setBusyId(batch.id);
-
     try {
-      const response = await fetch(`/api/batches/${batch.id}`, {
-        method: "DELETE",
-      });
-      const data = (await response.json().catch(() => null)) as
-        | { ok: true }
-        | { ok: false; message: string }
-        | null;
-
-      if (!response.ok || !data || !data.ok) {
-        setFlash({
-          type: "error",
-          message:
-            data && !data.ok
-              ? data.message
-              : tr(locale, "Batch gagal dihapus.", "Failed to delete batch."),
-        });
-        return;
-      }
-
-      setBatches((previous) =>
-        previous.filter((item) => item.id !== batch.id),
-      );
+      setBatches((previous) => previous.filter((item) => item.id !== batch.id));
       setFlash({
         type: "success",
         message: tr(locale, "Batch dihapus.", "Batch deleted."),
-      });
-    } catch {
-      setFlash({
-        type: "error",
-        message: tr(locale, "Tidak dapat menghubungi server.", "Unable to reach the server."),
       });
     } finally {
       setBusyId(null);
