@@ -1,4 +1,4 @@
-﻿# KriyaTrack
+# KriyaTrack
 
 Sistem manajemen data pesanan dan pelacakan Pre-Order (PO) berbasis web untuk UMKM **chiessewby** (fashion & aksesoris hand-made). Aplikasi internal ini menggantikan pencatatan manual sesi Open PO: input pesanan custom, filter status, pelacakan pelunasan, hingga asisten AI analitik.
 
@@ -20,21 +20,52 @@ Browser tidak pernah memanggil backend secara langsung. Semua permintaan lewat r
 | Arsip pesanan yang dihapus (`/riwayat/dihapus`) | `localStorage` browser ini saja (backend menghapus permanen) |
 | Preferensi UI & cache | `localStorage`: tema, sidebar, bahasa, identitas sesi, cache pesanan, cache ringkasan AI, riwayat chat AI |
 
-## Menjalankan proyek
+## Petunjuk Setup Environment & Menjalankan Aplikasi
 
-```bash
-npm install
-npm run dev
-```
+### 1. Prasyarat
+- **Node.js** versi 20 atau lebih baru dan **npm**.
+- Akses ke layanan backend KriyaTrack (`KRIYATRACK_API_BASE_URL` dan `KRIYATRACK_API_KEY`).
 
-Buat `.env.local` (tidak di-commit; contoh di `.env.example`):
+### 2. Instalasi & Konfigurasi Environment
+1. Clone repositori lalu masuk ke direktori proyek:
+   ```bash
+   git clone https://github.com/sultannn30/capstone-project.git
+   cd capstone-project
+   ```
+2. Pasang seluruh dependensi:
+   ```bash
+   npm install
+   ```
+3. Salin template `.env.example` menjadi `.env.local` (file ini tidak di-commit ke Git):
+   ```bash
+   cp .env.example .env.local
+   ```
+4. Isi variabel environment di `.env.local`:
+   ```env
+   KRIYATRACK_API_BASE_URL=https://capstone-project-production-7c35c3f2.up.railway.app
+   KRIYATRACK_API_KEY=<api-key-backend>
+   ```
 
-```bash
-KRIYATRACK_API_BASE_URL=https://capstone-project-production-7c35c3f2.up.railway.app
-KRIYATRACK_API_KEY=<api-key-backend>
-```
+### 3. Menjalankan Aplikasi
+- **Mode pengembangan (development):**
+  ```bash
+  npm run dev
+  ```
+- **Mode produksi (production):**
+  ```bash
+  npm run build
+  npm run start
+  ```
 
 Buka [http://localhost:3000](http://localhost:3000). Rute `/` mengarah ke `/dashboard`; bila belum ada sesi valid, pengguna dialihkan ke `/login`.
+
+## Tautan Model ML & Layanan Terkait
+
+Repositori ini merupakan antarmuka **Front-End** yang terhubung secara *decoupled* ke backend dan model Machine Learning tim (tidak memuat file model ML secara lokal di browser):
+
+- **Model Forecasting Pendapatan (Random Forest `.joblib`):** [Repo Model & FastAPI](https://github.com/happy-ending-forever/forecasting-rf-model.git) | [Notebook Training (Colab)](https://colab.research.google.com/drive/1By5bUKcEkAtLAe0tp05J-NWLw0qSj1K5?usp=sharing) | Endpoint: `https://forecasting-rf-model-production.up.railway.app/`
+- **Model Sistem Rekomendasi (FBT & Popularity):** [Folder Model Drive](https://drive.google.com/drive/folders/1R4b_5jF1ireoI_jkM18e5Yr0clSztXCi?usp=drive_link) | [Notebook](https://drive.google.com/file/d/1C0Orj8omxIP-U7I17eWTcCeKvHt9j8_I/view?usp=drive_link) | Endpoint: `https://kriyatrack-a26cs288.azurewebsites.net/docs`
+- **Dashboard Analitik (Streamlit):** `https://dashboard-capstone-project-y2dumclbvlzshjhnrrq5us.streamlit.app/` (ditampilkan pada menu `/prediksi`)
 
 ### Akun login
 
